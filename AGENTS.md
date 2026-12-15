@@ -1,31 +1,49 @@
-## Authority and scope
-- PRD determines behavior and MVP scope; editor spec describes observable contracts; architecture specifies implementation approach; ADRs record decisions. Current docs are drafts until user approval.
-- **D30 supersedes old project persistence decisions.** Do not add any editable project save/load, autosave, backup, project library, project storage layer, editor crash recovery, project JSON save/load UI, or related infrastructure to POC or MVP. Only exported **flattened sticker files** may be saved. Crash-session recovery is entirely TBD post-MVP.
-- Mobile-web is first-class for POC and MVP via `apps/web`; no desktop-web work. Keep `editor-core` React/Expo/Skia independent.
+## Autonomy and permissions
 
-## Mandatory permissions
-1. **Request explicit user approval BEFORE creating, renaming or deleting ANY directory**, including directories created indirectly by package managers, generators or tests. Identify exact planned paths; broad plan approval is not blanket permission.
-2. Request approval before any new dependency, major dependency upgrade, meaningful implementation plan, significant architecture/scope change, or replacement/reduction of agreed MVP features.
-3. Routine commands only in approved workspace; obey tool permissions and sandboxes. No credential exposure, destructive Git actions or external image uploads without specific approval.
-4. Don't add a LICENSE or claim code is open source; public repo licensing undecided. Audit actual dependencies, model weights and bundled asset redistribution rights.
-5. Research summaries provide **candidates, not verified production choices**. Don't claim latency, memory, device support or quality measurements without running appropriate tests.
+Operate autonomously within the scope of an approved task.
+
+You may:
+- Create, modify, move, and delete files or directories needed to complete the task.
+- Run development commands, tests, builds, formatters, and generators.
+- Install routine, well-established dependencies compatible with the existing architecture.
+- Refactor existing code without changing agreed behavior or architecture.
+- Fix related issues discovered during implementation when they are small and low-risk.
+
+Request explicit approval before:
+- Making significant architectural or technology-stack changes.
+- Changing MVP requirements, acceptance criteria, or approved task scope substantially.
+- Introducing major dependencies, frameworks, external services, or paid services.
+- Performing destructive Git operations, deleting substantial existing work, or changing repository visibility/licensing.
+- Uploading private data, introducing cloud processing, or handling credentials in new ways.
+
+**An approved task grants permission for its routine implementation steps. Do not request repeated approval for predictable operations within that scope.**
+
+When uncertain, prefer safe, reversible actions. Ask for approval only when the decision has meaningful consequences or exceeds the agreed scope.
 
 ## Workflow
-1. Read current PROJECT_STATE, relevant issue and specs; propose scoped plan, acceptance criteria, changes, exact directory operations and dependency additions.
-2. Obtain approvals, then implement in a short-lived feature branch.
-3. Run relevant core tests and real device/browser checks where available; record unperformed checks honestly.
-4. Inspect diffs and stop on major scope drift; use independent review for significant/high-risk changes.
-5. Commit and merge only if applicable checks pass, acceptance criteria met and significant review concerns resolved.
-6. Update docs after milestones and summarize design decisions, tradeoffs and mistakes.
 
-## Technical constraints
-- In-memory session editor document; one nondestructive mask per image layer; original image data untouched. Undo is session-only.
-- Persist only exported finished sticker files and their lightweight metadata. Reimported output is a flattened image, not a reopened editable document.
-- On-device main-subject inference first; don't add models or weights without checking redistribution/commercial conditions and obtaining dependency approval.
-- Native Skia v2 / browser CanvasKit / PixiJS alternatives are provisional; maintain replaceable adapters and evidence-backed decisions.
-- Use realistic preview limits and resource checks; exact caps TBD physical validation.
-- For web, test actual PNG/WebP bytes and alpha and report browser-local saved sticker eviction risks.
-- No backend, cloud upload or automated personal image telemetry authorized.
+1. Read relevant project instructions and specifications.
+2. For substantial tasks, present a concise implementation plan and acceptance criteria for approval.
+3. After approval, implement autonomously without unnecessary interruptions.
+4. Run applicable tests, inspect changes, and resolve reasonable failures.
+5. Commit and merge only when required checks pass, acceptance criteria are met, and significant review findings are resolved.
+6. Report completed work, verification results, important decisions, and unresolved issues.
 
-## If blocked
-After reasonable attempts, report blockers, commands/tests run, affected files, failures and the exact approval needed. Never bypass quality checks or silently reduce native/web requirements.
+For small, clearly scoped tasks, proceed without a separate planning approval.
+
+Update documentation after meaningful changes or milestones, not after every minor edit.
+
+## Testing and Verification
+
+- Agents are responsible for testing and verifying their own implementations.
+- Agents may independently choose, create, and improve tests, testing frameworks, fixtures, and local testing environments as appropriate.
+- Run all relevant automated tests before considering a task complete. Prefer testing actual behavior over merely checking compilation.
+- Use available tools to independently test UI interactions, including browser automation and Android emulators when practical.
+- Do not ask the user to perform tests that can reasonably be executed by an agent.
+- Physical-device testing is reserved for major milestones, significant architectural changes, or issues that cannot be reliably reproduced in automated environments.
+- When tests fail, investigate and attempt reasonable fixes before reporting a blocker.
+- Clearly report what was tested, what passed or failed, and what could not be verified. Never claim unperformed tests passed.
+- Do not merge changes unless applicable verification passes and significant findings are resolved.
+- Agents may install and configure routine testing tools, dependencies, emulators, and temporary test infrastructure without requesting separate approval, provided they stay within the approved workspace, use trusted sources, and avoid destructive or security-sensitive operations.
+
+Testing approaches may evolve with the project. No specific testing framework or test suite is mandatory unless established by an approved technical decision.

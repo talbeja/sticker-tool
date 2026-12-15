@@ -1,0 +1,7 @@
+{
+  "expo": {
+    "name": "Sticker Tool",
+    "slug": "sticker-tool",
+    "platforms": ["android", "ios"]
+  }
+}

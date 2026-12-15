@@ -1,0 +1,19 @@
+{
+  "name": "@sticker/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.tsx",
+  "scripts": {
+    "start": "expo start --go",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sticker/editor-core": "workspace:*",
+    "expo": "57.0.34",
+    "react": "19.2.3",
+    "react-native": "0.86.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.4"
+  }
+}
