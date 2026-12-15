@@ -1,6 +1,6 @@
 # Sticker Tool — Project State
 
-**Updated:** 2026-12-15 · **Stage:** P1 bootstrap implemented and verified on the Android emulator.
+**Updated:** 2026-12-15 · **Stage:** P2 in-memory editor core implemented and verified. P3 rendering adapters are next.
 
 ## Current scope
 - Portfolio-oriented layer editor for Android, iOS and mobile web; separate `apps/mobile` Expo and `apps/web` React entry; shared pure TypeScript `packages/editor-core`; desktop web deferred.
@@ -46,6 +46,26 @@ Device acceptance requires seeing `256 × 256` after launch and reload. Run `pnp
 | Chrome on Android | Same emulator, Chrome 145.0.7632.218 | Passed. Chrome reported the dimensions on navigation and reload. The page fit the 411 CSS pixel viewport without horizontal overflow. |
 | Physical Android | Expo Go and Chrome | Deferred to physical-device validation. |
 | Safari on iPhone | iOS and Safari versions pending | Deferred to physical-device validation. |
+
+## P2 in-memory editor core
+
+`packages/editor-core/index.ts` exposes the document and session factories, semantic editing commands and coordinate mappings. The P1 apps continue to display `squareFixture`. The core has zero runtime dependencies.
+
+- Create a transparent square with `createDocument(size)` and pass its successful value to `createSession(document)`. Layers have caller-supplied IDs and opaque source references with original pixel dimensions. Adding a layer places it on top, centered at native resolution by default. Reordering uses the final bottom-to-top index.
+- A UI can call the named edit functions or dispatch their typed equivalents through `applyCommand`. Successful edits share unaffected objects. Failed edits return an error code and the identical input session. Selection and viewport belong to the session.
+- Layer centers use document pixels, positive uniform scale and clockwise radians. Both axes start at the top left, with X increasing rightward and Y downward. Hit testing takes a document point and returns the topmost layer ID within image bounds. Screen-space callers first apply `screenToDocument`.
+- `createMask(width, height, alpha)` snapshots one row-major byte per source pixel. A layer accepts one matching mask. Transforms reuse the mask, and `copyAlpha()` gives consumers an independent buffer.
+
+| Verification | Result |
+| --- | --- |
+| `pnpm test` on Node 24.22.0 and pnpm 11.25.0 | 21 tests passed, including the P1 fixture, command failures, immutability, transformed bounds, coordinate round trips within 1e-6, focal zoom and mask ownership. |
+| `pnpm typecheck` | Passed for all three workspaces. |
+| `pnpm --dir apps/web exec vite build` | Production build passed. |
+| `pnpm --dir apps/mobile exec expo install --check` | Expo reported all dependencies up to date. |
+| Android Metro and Expo Go 57.0.9 | Metro bundled the Android entrypoint. UI Automator found `256 × 256` after cold launch and after choosing Reload on the read-only Medium Phone API 37 emulator. |
+| Chrome 159.0.8154.58 on the same emulator | Chrome debugging confirmed `256 × 256` on navigation and reload of the production preview. Content and viewport widths both measured 411 CSS pixels. |
+
+Rendering the layer stack begins in P3, gestures in P4, interactive mask editing and alpha composition in P5, and performance evaluation in P6. Physical-device and iOS verification remain future milestones.
 
 ## Agent workflow
 Codex primary/OpenCode optional; user defines goals and approves meaningful plans; agent writes/tests in feature branches, independent review for high-risk work, strict checks before merge; update docs at milestones. No LICENSE added without permission.
