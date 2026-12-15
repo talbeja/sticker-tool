@@ -18,5 +18,10 @@ export {
 export {
   panViewport, zoomViewportAt, screenToDocument, documentToScreen, type Viewport,
 } from "./src/viewport.ts";
-export { createMask, type AlphaMask } from "./src/mask.ts";
+export {
+  createMask, combineMasks, effectiveAlpha, beginStroke, brushRadius,
+  type AlphaMask, type MaskOperation, type BrushMode,
+} from "./src/mask.ts";
 export type { EditorError, Result } from "./src/validation.ts";
+export * from "./src/rendering/frame.ts";
+export * from "./src/interaction/gestures.ts";

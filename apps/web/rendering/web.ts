@@ -1,0 +1,79 @@
+import init from "canvaskit-wasm";
+import wasm from "canvaskit-wasm/bin/canvaskit.wasm?url";
+import { describeFrame, drawFrame, type EditorSession } from "@sticker/editor-core";
+import { imageCache, maskFixture, checkPixels, checkMaskPixels, type BrushPreview } from "@sticker/editor-core/demo";
+
+const ready = init({ locateFile: () => wasm });
+export async function webRenderer(element: HTMLCanvasElement) {
+  const kit = await ready;
+  const info = {
+    colorType: kit.ColorType.RGBA_8888,
+    alphaType: kit.AlphaType.Premul,
+    colorSpace: kit.ColorSpace.SRGB,
+  };
+  const surface = kit.MakeWebGLCanvasSurface(element) ?? kit.MakeSWCanvasSurface(element);
+  if (!surface) throw new Error("CanvasKit surface unavailable");
+  const images = (() => {
+    try {
+      return imageCache(
+        pixels => kit.MakeImage(
+          { ...info, width: 256, height: 256, alphaType: kit.AlphaType.Unpremul }, pixels, 1024,
+        ),
+        image => image.delete(),
+      );
+    } catch (error) {
+      surface.dispose();
+      throw error;
+    }
+  })();
+  const canvas = surface.getCanvas();
+  const scale = element.width / 256;
+  const draw = (state: EditorSession, draft?: BrushPreview, bypass?: string) => {
+    canvas.clear(kit.TRANSPARENT);
+    const frame = describeFrame(state, bypass);
+    images.prepare(frame);
+    drawFrame(frame, {
+      begin(view, w, h) {
+        canvas.save();
+        canvas.scale(scale, scale);
+        canvas.concat(view);
+        canvas.clipRect(kit.XYWHRect(0, 0, w, h), kit.ClipOp.Intersect, false);
+      },
+      image(ref, matrix, mask, id) {
+        const image = images.get(ref, mask, id, draft);
+        canvas.save();
+        canvas.concat(matrix);
+        canvas.drawImageOptions(image, 0, 0, kit.FilterMode.Linear, kit.MipmapMode.None);
+        canvas.restore();
+      },
+      end() {
+        canvas.restore();
+      },
+    });
+    surface.flush();
+  };
+  const read = (x: number, y: number) =>
+    canvas.readPixels(Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale), {
+      ...info, width: 1, height: 1,
+    });
+  let tested = false;
+  return {
+    dispose() {
+      images.dispose();
+      surface.dispose();
+    },
+    backend: surface.reportBackendTypeIsGPU() ? "WebGL" : "CPU",
+    render(state: EditorSession, verify: boolean, draft?: BrushPreview, bypass?: string) {
+      if (verify && !tested) {
+        draw(maskFixture());
+        console.log("CanvasKit mask probes", checkMaskPixels(read), "images", images.size);
+        tested = true;
+      }
+      draw(state, draft, bypass);
+      if (verify) {
+        const count = checkPixels(state, read);
+        console.log("CanvasKit probes", count, "images", images.size);
+      }
+    },
+  };
+}

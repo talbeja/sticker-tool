@@ -6,8 +6,9 @@
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
-    "types": ["react", "react-dom"],
+    "types": ["react", "react-dom", "vite/client"],
     "strict": true,
+    "skipLibCheck": true,
     "noEmit": true
   },
   "include": ["index.tsx"]

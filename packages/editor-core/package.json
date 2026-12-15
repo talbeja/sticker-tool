@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./demo": "./src/rendering/demo.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   }
