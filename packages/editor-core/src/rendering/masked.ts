@@ -1,4 +1,5 @@
 import { effectiveAlpha, type AlphaMask } from "../mask.ts";
+import type { Sources } from "./benchmark.ts";
 import { assets } from "./artwork.ts";
 import type { Frame } from "./frame.ts";
 import type { BrushPreview } from "../interaction/brush.ts";
@@ -19,8 +20,9 @@ export function maskedPixels(source: Uint8Array, mask: AlphaMask | null) {
 // Source images are permanent. Keep at most one derived image per layer, even
 // across hundreds of frames in a single stroke. A renderer owns its own cache.
 export function imageCache<T extends object>(
-  make: (bytes: Uint8Array) => T | null,
+  make: (bytes: Uint8Array, width: number, height: number) => T | null,
   release: (image: T) => void,
+  sources: Sources = new Map(Array.from(assets, ([ref,pixels]) => [ref,{pixels,width:256,height:256}])),
 ) {
   const originals = new Map<string, T>();
   const derived = new Map<string, { ref: string; key: object; image: T }>();
@@ -38,8 +40,8 @@ export function imageCache<T extends object>(
     clearDerived();
   }
   try {
-    for (const [ref, pixels] of assets) {
-      const image = make(pixels);
+    for (const [ref, {pixels,width,height}] of sources) {
+      const image = make(pixels,width,height);
       if (!image) throw new Error("Cannot load " + ref);
       originals.set(ref, image);
     }
@@ -64,7 +66,8 @@ export function imageCache<T extends object>(
       }
       const cached = derived.get(id);
       if (cached?.ref === ref && cached.key === key) return cached.image;
-      const image = make(stroke?.pixels ?? maskedPixels(assets.get(ref)!, mask));
+      const {pixels,width,height} = sources.get(ref)!;
+      const image = make(stroke?.pixels ?? maskedPixels(pixels, mask),width,height);
       if (!image) throw new Error("Cannot render mask for " + ref);
       drop(id);
       derived.set(id, { ref, key, image });

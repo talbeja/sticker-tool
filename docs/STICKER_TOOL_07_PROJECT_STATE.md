@@ -1,6 +1,6 @@
 # Sticker Tool — Project State
 
-**Updated:** 2026-12-15 · **Stage:** P5 basic masks implemented on Android and mobile web. Emulator verification completed. Physical-device acceptance and P6 evaluation remain open.
+**Updated:** 2026-12-16 · **Stage:** P6 automated evaluation on Pixel 8 and API 37 emulator. The user passed hands-on editing in both Expo Go and Chrome on the Pixel 8. TalkBack validation and independent review remain open.
 
 ## Current scope
 - Portfolio-oriented layer editor for Android, iOS and mobile web; separate `apps/mobile` Expo and `apps/web` React entry; shared pure TypeScript `packages/editor-core`; desktop web deferred.
@@ -145,6 +145,12 @@ Each continuous stroke lasted 10.25 seconds. Inputs used ADB swipes and UI Autom
 Both platforms exercised original preview, restore, layer switching, clearing, rotating/scaling, reordering, pinch navigation, editing after transforms, interruption and reload. Rotating the emulator mid-stroke discarded the preview and retained previous edits. Android landscape uses the scrollable layout. Chrome passed at 411 and 320 CSS pixels without horizontal overflow. Physical Android and iPhone Safari remain unverified.
 
 For the paired screenshots, reset, select Cloud above Sun, open **Edit mask** and erase from approximately (120, 120) to (90, 188) in source coordinates at 100% zoom. Sun and the checkerboard are visible through different parts of the same cut. The screenshot files are external test artifacts named `p5-android.png` and `p5-mobile-web.png`.
+
+## P6 prototype evaluation
+
+[Evaluation report, results and manual checklist](STICKER_TOOL_08_PROTOTYPE_EVALUATION.md). Use Expo Go 57.0.9 for the pinned SDK. Run P6 exercises a synthetic source at four sizes through each adapter. The benchmark is opt-in and restores the active session. Cancellation takes effect between frames. On older devices, watch for memory pressure.
+
+The Pixel completed 12 MP on both platforms. The median full masked redraw including readback was 2.81 s in Expo Go and 165 ms in Chrome. Keep both candidates provisional and prioritize a release-build preview and memory investigation. No product cap or renderer change was approved. Safari remains untested.
 
 ## Agent workflow
 Codex primary/OpenCode optional; user defines goals and approves meaningful plans; agent writes/tests in feature branches, independent review for high-risk work, strict checks before merge; update docs at milestones. No LICENSE added without permission.

@@ -1,3 +1,5 @@
+export { benchmark, type Sources } from "./benchmark.ts";
+import { pacing } from "./benchmark.ts";
 import { assets } from "./artwork.ts";
 export { assets, artwork } from "./artwork.ts";
 import { addImageLayer, reorderLayer, setLayerTransform, setLayerMask } from "../commands.ts";
@@ -155,6 +157,7 @@ export function measureFrames(
   done: (summary: string) => void,
   schedule: (cb: (time: number) => void) => number,
   cancel: (id: number) => void,
+  report?: (stats: ReturnType<typeof pacing>) => void,
 ) {
   const times: number[] = [];
   let start: number | undefined,
@@ -167,6 +170,7 @@ export function measureFrames(
     const elapsed = now - start;
     if (elapsed >= 10000) {
       update(state);
+      report?.(pacing(times));
       times.sort((a, b) => a - b);
       done(
         Math.round((times.length * 1000) / elapsed) +

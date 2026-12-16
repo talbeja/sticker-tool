@@ -7,6 +7,7 @@ import {
   adjustments,
   changeDemo,
   demoSession,
+  benchmark,
   measureFrames,
   overlay,
   maskControls,
@@ -110,7 +111,35 @@ function App() {
   const [stats, report] = useState("");
   const [state, update] = useState(demoSession);
   const [panel, setPanel] = useState<MaskPanel>(null);
+  const [stress, setStress] = useState(false);
+  const [message, setMessage] = useState("");
+  async function evaluate() {
+    if (stress) return stop.current?.();
+    if (busy.current || running || !renderer) return;
+    let cancelled = false;
+    stop.current = () => { cancelled = true; };
+    setStress(true);
+    run(true);
+    try {
+      const result = await benchmark(renderer.stress, setMessage, () => cancelled,
+        () => renders.current, () => new Promise(resolve => requestAnimationFrame(() => resolve())),
+        () => performance.now(), summary => console.log("P6", summary));
+      setMessage(result);
+    } catch (e) {
+      setMessage("P6 stopped "+String(e));
+    } finally {
+      stop.current = undefined;
+      setStress(false);
+      run(false);
+      if (mounted.current) {
+        try {
+          renderer.render(state, false, undefined, mask.tool === "Original" ? selected ?? undefined : undefined);
+        } catch (e) { fail(String(e)); }
+      }
+    }
+  }
   const [running, run] = useState(false);
+  const mounted = useRef(false);
   const stop = useRef<() => void>(undefined);
   const renders = useRef(0),
     busy = useRef(false),
@@ -121,8 +150,10 @@ function App() {
     update(s);
   });
   useEffect(() => {
+    mounted.current = true;
     const el = canvas.current!;
     function lost() {
+      stop.current?.();
       fail("Graphics context lost.");
     }
     el.addEventListener("webglcontextlost", lost);
@@ -137,6 +168,7 @@ function App() {
       })
       .catch((e) => fail(String(e)));
     return () => {
+      mounted.current = false;
       disposed = true;
       el.removeEventListener("webglcontextlost", lost);
       stop.current?.();
@@ -193,6 +225,7 @@ function App() {
               <button
                 key={id}
                 disabled={disabled}
+                aria-label={id + (i ? ", bottom layer" : ", top layer")}
                 aria-pressed={id === selected}
                 onClick={() => mask.select(id)}
               >
@@ -229,6 +262,7 @@ function App() {
         {actions.map((a, i) => (
           <button
             key={a}
+            aria-label={a}
             disabled={disabled}
             onClick={() => {
               if (a === "Reset") fixture.current = true;
@@ -241,7 +275,7 @@ function App() {
         ))}
       </nav>}
       <header>
-        {running ? "Sampling frames…" : stats}
+        {running ? stress ? "P6" : "Sampling frames…" : stats}
         <button
           disabled={disabled}
           onClick={() => {
@@ -255,12 +289,17 @@ function App() {
               },
               (cb) => requestAnimationFrame(cb),
               (id) => cancelAnimationFrame(id),
+              (s) => console.log("P6 animation", JSON.stringify(s)),
             );
           }}
         >
           Run 10s test
         </button>
       </header>
+      <button disabled={disabled && !stress} onClick={evaluate}>
+        {stress ? "Cancel P6" : "Run P6"}
+      </button>
+      {message && <output>{message}</output>}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { interaction, overlay, type BrushPreview, type MaskTool } from "@sticker
 import { nativeRenderer, SkiaPictureView } from "../rendering/native.ts";
 
 export function Preview({
+  renderer,
   size,
   running,
   state,
@@ -15,6 +16,7 @@ export function Preview({
   verify,
   tool,
 }: {
+  renderer: ReturnType<typeof nativeRenderer>;
   size: number;
   running: boolean;
   state: EditorSession;
@@ -24,7 +26,6 @@ export function Preview({
   verify: boolean;
   tool: MaskTool;
 }) {
-  const [renderer] = useState(nativeRenderer);
   const [pic, setPic] = useState<SkPicture>();
   const [draft, setDraft] = useState<EditorSession>();
   const [brush, setBrush] = useState<BrushPreview>();
@@ -62,7 +63,6 @@ export function Preview({
       },
     };
   });
-  useEffect(() => () => renderer.dispose(), [renderer]);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (s) => {
       if (s !== "active") input.cancel();

@@ -13,21 +13,22 @@ import {
 export const { SkiaPictureView } =
   require("@shopify/react-native-skia/src/views/SkiaPictureView") as typeof import("@shopify/react-native-skia/lib/commonjs/views/SkiaPictureView");
 import { describeFrame, drawFrame, type EditorSession } from "@sticker/editor-core";
-import { imageCache, maskFixture, checkPixels, checkMaskPixels, type BrushPreview } from "@sticker/editor-core/demo";
+import { type Sources, imageCache, maskFixture, checkPixels, checkMaskPixels, type BrushPreview } from "@sticker/editor-core/demo";
 
 const info = { width: 256, height: 256, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Premul };
 export function nativeRenderer() {
-  const images = imageCache((bytes) => {
+  const cache = (sources?: Sources) => imageCache((bytes,width,height) => {
     const data = Skia.Data.fromBytes(bytes);
     try {
-      return Skia.Image.MakeImage({ ...info, alphaType: AlphaType.Unpremul }, data, 1024);
+      return Skia.Image.MakeImage({ ...info, width,height, alphaType: AlphaType.Unpremul }, data, width*4);
     } finally {
       data.dispose();
     }
-  }, image => image.dispose());
-  function draw(canvas: SkCanvas, state: EditorSession, draft?: BrushPreview, bypass?: string) {
+  }, image => image.dispose(), sources);
+  const images = cache();
+  function draw(canvas: SkCanvas, state: EditorSession, draft?: BrushPreview, bypass?: string, pool = images) {
     const frame = describeFrame(state, bypass);
-    images.prepare(frame);
+    pool.prepare(frame);
     drawFrame(frame, {
       begin(view, w, h) {
         canvas.save();
@@ -35,7 +36,7 @@ export function nativeRenderer() {
         canvas.clipRect(Skia.XYWHRect(0, 0, w, h), ClipOp.Intersect, false);
       },
       image(ref, matrix, mask, id) {
-        const image = images.get(ref, mask, id, draft);
+        const image = pool.get(ref, mask, id, draft);
         canvas.save();
         canvas.concat(matrix);
         canvas.drawImageOptions(image, 0, 0, FilterMode.Linear, MipmapMode.None);
@@ -46,6 +47,24 @@ export function nativeRenderer() {
   }
   let tested = false;
   return {
+    stress(sources: Sources) {
+      const pool = cache(sources);
+      try {
+        const surface = Skia.Surface.MakeOffscreen(256,256);
+        if (!surface) throw Error("No stress surface");
+        const canvas = surface.getCanvas();
+        return {
+          draw(state: EditorSession) {
+            canvas.clear(Skia.Color("transparent"));
+            draw(canvas,state,undefined,undefined,pool);
+            surface.flush();
+          },
+          read: () => canvas.readPixels(16,128,{...info,width:1,height:1}),
+          size: () => pool.size,
+          dispose() { pool.dispose(); surface.dispose(); },
+        };
+      } catch (e) { pool.dispose(); throw e; }
+    },
     dispose: images.dispose,
     render(state: EditorSession, verify: boolean, size: number, draft?: BrushPreview, bypass?: string) {
       const recorder = Skia.PictureRecorder();

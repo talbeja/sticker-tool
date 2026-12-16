@@ -1,3 +1,4 @@
+import { pacing } from "../rendering/benchmark.ts";
 import type { EditorSession } from "../session.ts";
 import { applyCommand } from "../commands.ts";
 import { assets } from "../rendering/artwork.ts";
@@ -183,6 +184,7 @@ export function interaction(
     const p95 = Math.round(intervals[Math.floor(intervals.length * 0.95)] ?? 0);
     report(
       JSON.stringify({
+        ...pacing(intervals),
         target,
         cancel,
         events,

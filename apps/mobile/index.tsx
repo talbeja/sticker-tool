@@ -1,3 +1,4 @@
+import { nativeRenderer } from "./rendering/native.ts";
 import { registerRootComponent } from "expo";
 import { useEffect, useState, useRef, Component, type ReactNode } from "react";
 import { Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions } from "react-native";
@@ -8,6 +9,7 @@ import {
   adjustments,
   changeDemo,
   demoSession,
+  benchmark,
   measureFrames,
   maskControls,
   type MaskPanel,
@@ -22,6 +24,30 @@ function App() {
   const size = Math.min(440, width - (width <= 390 ? 28 : 48));
   const [state, update] = useState(demoSession);
   const [panel, setPanel] = useState<MaskPanel>(null);
+  const [renderer] = useState(nativeRenderer);
+  useEffect(() => () => renderer.dispose(), [renderer]);
+  const [stress, setStress] = useState(false);
+  const [message, setMessage] = useState("");
+  async function evaluate() {
+    if (stress) return stop.current?.();
+    if (busy.current || running || !renderer) return;
+    let cancelled = false;
+    stop.current = () => { cancelled = true; };
+    setStress(true);
+    run(true);
+    try {
+      const result = await benchmark(renderer.stress, setMessage, () => cancelled,
+        () => renders.current, () => new Promise(resolve => requestAnimationFrame(() => resolve())),
+        () => performance.now(), summary => console.log("P6", summary));
+      setMessage(result);
+    } catch (e) {
+      setMessage("P6 stopped "+String(e));
+    } finally {
+      stop.current = undefined;
+      setStress(false);
+      run(false);
+    }
+  }
   const [running, run] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const busy = useRef(false),
@@ -43,6 +69,7 @@ function App() {
         key={label}
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityState={{ disabled: !enabled || running }}
         disabled={!enabled || running}
         onPress={() => {
           if (!busy.current) press();
@@ -122,6 +149,7 @@ function App() {
           </Text>
         </View>
         <Preview
+          renderer={renderer}
           {...{ size, state, running, lock, commit, renders }}
           verify={!running && fixture.current}
           tool={mask.tool}
@@ -157,7 +185,7 @@ function App() {
                   <Pressable
                     key={id}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{ selected, disabled: running }}
                     accessibilityLabel={id + (i ? ", bottom layer" : ", top layer")}
                     disabled={running}
                     onPress={() => {
@@ -239,7 +267,7 @@ function App() {
           )}
         </View>}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: "#596987" }}>{running ? "Sampling frames…" : stats}</Text>
+          <Text style={{ color: "#596987" }}>{running ? stress ? "P6" : "Sampling frames…" : stats}</Text>
           <Pressable
             accessibilityRole="button"
             disabled={running}
@@ -256,12 +284,18 @@ function App() {
                 },
                 requestAnimationFrame,
                 cancelAnimationFrame,
+                (s) => console.log("P6 animation", JSON.stringify(s)),
               );
             }}
           >
             <Text style={{ color: blue, fontWeight: "700" }}>Run 10s test</Text>
           </Pressable>
         </View>
+        <Pressable accessibilityRole="button" disabled={running && !stress} onPress={evaluate}
+          style={{minHeight:44,justifyContent:"center"}}>
+          <Text style={{ color: blue }}>{stress ? "Cancel P6" : "Run P6"}</Text>
+        </Pressable>
+        {!!message && <Text accessibilityLiveRegion="polite">{message}</Text>}
       </View>
     </ScrollView>
   );

@@ -1,7 +1,7 @@
 import init from "canvaskit-wasm";
 import wasm from "canvaskit-wasm/bin/canvaskit.wasm?url";
 import { describeFrame, drawFrame, type EditorSession } from "@sticker/editor-core";
-import { imageCache, maskFixture, checkPixels, checkMaskPixels, type BrushPreview } from "@sticker/editor-core/demo";
+import { type Sources, imageCache, maskFixture, checkPixels, checkMaskPixels, type BrushPreview } from "@sticker/editor-core/demo";
 
 const ready = init({ locateFile: () => wasm });
 export async function webRenderer(element: HTMLCanvasElement) {
@@ -11,27 +11,34 @@ export async function webRenderer(element: HTMLCanvasElement) {
     alphaType: kit.AlphaType.Premul,
     colorSpace: kit.ColorSpace.SRGB,
   };
-  const surface = kit.MakeWebGLCanvasSurface(element) ?? kit.MakeSWCanvasSurface(element);
+  // The high-level helper can replace the DOM node, breaking pointer capture.
+  const gl = kit.GetWebGLContext(element);
+  const context = gl > 0 ? kit.MakeWebGLContext(gl) : null;
+  const surface = context
+    ? kit.MakeOnScreenGLSurface(context, element.width, element.height, kit.ColorSpace.SRGB)
+    : gl > 0 ? null : kit.MakeSWCanvasSurface(element);
+  function release() {
+    surface?.dispose();
+    context?.delete();
+    if (gl > 0) kit.deleteContext(gl);
+  }
+  if (!surface) release();
   if (!surface) throw new Error("CanvasKit surface unavailable");
+  const cache = (sources?: Sources) => imageCache(
+    (pixels,width,height) => kit.MakeImage(
+      { ...info, width, height, alphaType: kit.AlphaType.Unpremul }, pixels, width*4,
+    ), image => image.delete(), sources,
+  );
   const images = (() => {
-    try {
-      return imageCache(
-        pixels => kit.MakeImage(
-          { ...info, width: 256, height: 256, alphaType: kit.AlphaType.Unpremul }, pixels, 1024,
-        ),
-        image => image.delete(),
-      );
-    } catch (error) {
-      surface.dispose();
-      throw error;
-    }
+    try { return cache(); }
+    catch (error) { release(); throw error; }
   })();
   const canvas = surface.getCanvas();
   const scale = element.width / 256;
-  const draw = (state: EditorSession, draft?: BrushPreview, bypass?: string) => {
+  const draw = (state: EditorSession, draft?: BrushPreview, bypass?: string, pool = images) => {
     canvas.clear(kit.TRANSPARENT);
     const frame = describeFrame(state, bypass);
-    images.prepare(frame);
+    pool.prepare(frame);
     drawFrame(frame, {
       begin(view, w, h) {
         canvas.save();
@@ -40,7 +47,7 @@ export async function webRenderer(element: HTMLCanvasElement) {
         canvas.clipRect(kit.XYWHRect(0, 0, w, h), kit.ClipOp.Intersect, false);
       },
       image(ref, matrix, mask, id) {
-        const image = images.get(ref, mask, id, draft);
+        const image = pool.get(ref, mask, id, draft);
         canvas.save();
         canvas.concat(matrix);
         canvas.drawImageOptions(image, 0, 0, kit.FilterMode.Linear, kit.MipmapMode.None);
@@ -58,9 +65,16 @@ export async function webRenderer(element: HTMLCanvasElement) {
     });
   let tested = false;
   return {
+    stress(sources: Sources) {
+      const pool = cache(sources);
+      return {
+        draw: (s: EditorSession) => draw(s,undefined,undefined,pool),
+        read: () => read(16,128), size: () => pool.size, dispose: pool.dispose,
+      };
+    },
     dispose() {
       images.dispose();
-      surface.dispose();
+      release();
     },
     backend: surface.reportBackendTypeIsGPU() ? "WebGL" : "CPU",
     render(state: EditorSession, verify: boolean, draft?: BrushPreview, bypass?: string) {

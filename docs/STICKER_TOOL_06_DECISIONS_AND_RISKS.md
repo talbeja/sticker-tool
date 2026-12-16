@@ -36,16 +36,16 @@
 ## Incorporated research from user-provided `findings.md` (R1–R11)
 | Topic | Research-informed direction | Status / required validation |
 |---|---|---|
-| R1 Rendering | Skia v2 native, CanvasKit browser, PixiJS v8 fallback; independent editor core, alpha/masks, preview proxies | Research complete; **working POC**, memory, touch, alpha, replacement proof pending |
+| R1 Rendering | Skia v2 native, CanvasKit browser, PixiJS v8 fallback; independent editor core, alpha/masks, preview proxies | [P6](STICKER_TOOL_08_PROTOTYPE_EVALUATION.md) measured Skia and CanvasKit on Android. Release profiling, preview optimization and replacement trial pending |
 | R2 Subject segmentation | BiRefNet-V2 Lite quality candidate; MODNet portrait baseline; MediaPipe feasibility baseline; ONNX runtimes as options | Quality, latency, license and device benchmarks pending; no model final |
-| R3 Resource caps | Provisional 20 MiB compressed, 12 MP, max 4096 px side, 8 layers, previews 1024–2048 px | Device/browser measurements and user approval pending |
+| R3 Resource caps | Provisional 20 MiB compressed, 12 MP, max 4096 px side, 8 layers, previews 1024–2048 px | One synthetic 12 MP source completed on Pixel 8 and AVD. Full redraw latency is a blocker for interactive use. Limits remain open |
 | R4 Export | WhatsApp 512×512 static transparent WebP ≤100 KiB; separate high-quality PNG/WebP | Automated actual-encoding and fidelity validation pending |
 | R5 Project persistence/recovery | SQLite/files + IndexedDB/OPFS, snapshot protocols described in research | **DEFERRED indefinitely by D30**; not a prototype/MVP workstream |
 | R6 Undo | Hybrid metadata reversible operations + regional mask diffs, session-only | Compare implementation/memory after canvas POC; not mandatory to persist history |
 | R7 Rights | Public repo without license; audit all dependency/native/model/fixture rights; no unauthorized personal assets | Actual dependency/weights/assets audit before publication |
-| R8 Platform | Provisional Android 10+, iOS 16.4+, Chrome Android/Safari iOS | Device/browser test matrix approval and results pending |
-| R9 Accessibility | Semantic layer list, explicit transform/order controls; WCAG-informed; path editing limits reviewed | Manual assistive input tests pending |
-| R10 State | React state/Context and renderer-local mutable gestures initially; Zustand only if justified | Reassess rerenders/debug effort after POC |
+| R8 Platform | Provisional Android 10+, iOS 16.4+, Chrome Android/Safari iOS | Android 17 Pixel 8 and API 37 AVD tested. Older Android and iPhone Safari pending |
+| R9 Accessibility | Semantic layer list, explicit transform/order controls; WCAG-informed; path editing limits reviewed | Layer and adjustment semantics inspected. Manual TalkBack acceptance pending |
+| R10 State | React state/Context and renderer-local mutable gestures initially; Zustand only if justified | P6 uninterrupted previews showed zero shell updates. Retain local state provisionally |
 | R11 Mobile-web parity | Independent web renderer/selection/export; browser Blob library IndexedDB optionally, user download | Benchmark cutouts, alpha, export, exported-sticker retention/eviction; **project persistence tests removed** |
 
 ## Risks / implementation gates
