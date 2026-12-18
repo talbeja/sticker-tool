@@ -1,6 +1,6 @@
 # Sticker Tool — Project State
 
-**Updated:** 2026-12-16 · **Stage:** P6 automated evaluation on Pixel 8 and API 37 emulator. The user passed hands-on editing in both Expo Go and Chrome on the Pixel 8. TalkBack validation and independent review remain open.
+**Updated:** 2026-12-17 · **Stage:** The project owner accepted the P6 results and the recommendation to proceed with conditions. Hands-on editing passed in Expo Go and Chrome on the Pixel 8. TalkBack validation and independent review of the P6 implementation remain open.
 
 ## Current scope
 - Portfolio-oriented layer editor for Android, iOS and mobile web; separate `apps/mobile` Expo and `apps/web` React entry; shared pure TypeScript `packages/editor-core`; desktop web deferred.

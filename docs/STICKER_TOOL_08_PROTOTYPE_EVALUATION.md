@@ -2,6 +2,8 @@
 
 **16 December 2026 · Proceed with conditions. Hands-on editing passed on the Pixel 8 in Expo Go and Chrome.**
 
+On 17 December 2026, the project owner reviewed and accepted the evaluation results and conclusions, including the recommendation to proceed with conditions.
+
 The two-layer editor is a viable basis for the next prototype. Keep Skia v2, CanvasKit and the shared TypeScript core for now. **Resolve large-mask latency and memory before committing to full-resolution interactive editing.** The Pixel 8 completed every synthetic size, but rebuilding a 12 MP masked image took a median 2.81 seconds in Expo Go and 165 ms in Chrome. The timing includes readback. Neither result supports rebuilding that entire image for every brush preview.
 
 ## Reproduce the evaluation
@@ -104,7 +106,7 @@ UI Automator exposed native control names and Chrome exposed a button tree. Web 
 
 ## Open gates
 
-TalkBack validation and independent technical review remain open. The findings support continued prototyping. They do not establish readiness to ship.
+TalkBack validation and independent review of the P6 implementation remain open. The findings support continued prototyping. They do not establish readiness to ship.
 
 ## Architecture, rights and next work
 
