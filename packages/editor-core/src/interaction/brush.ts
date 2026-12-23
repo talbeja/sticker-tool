@@ -1,7 +1,7 @@
 import { setLayerMask } from "../commands.ts";
 import { documentToImage, imageToDocumentMatrix, type Point } from "../geometry.ts";
 import { beginStroke, brushRadius, effectiveAlpha, type BrushMode } from "../mask.ts";
-import { assets } from "../rendering/artwork.ts";
+import { sourcePixels } from "../rendering/artwork.ts";
 import { maskedPixels } from "../rendering/masked.ts";
 import type { EditorSession } from "../session.ts";
 import { screenToDocument } from "../viewport.ts";
@@ -19,7 +19,8 @@ export function brushGesture(start: EditorSession, frame: TouchFrame, mode: Brus
   const layer = start.document.layers.find(l => l.id === start.selectedLayerId);
   if (!layer) return;
   const { size, contacts: [origin] } = frame;
-  const radius = brushRadius * layer.transform.scale * start.viewport.zoom * size / start.document.width;
+  const localRadius = Math.max(0.75, brushRadius * Math.max(layer.source.width, layer.source.height) / 256);
+  const radius = localRadius * layer.transform.scale * start.viewport.zoom * size / start.document.width;
   // Clip pixel centers, not the pointer path. A captured pointer can leave the
   // canvas and return, and the document may be partly outside the viewport.
   const { viewport: view, document: doc } = start;
@@ -31,8 +32,8 @@ export function brushGesture(start: EditorSession, frame: TouchFrame, mode: Brus
   const stroke = beginStroke(layer, mode, (x, y) => {
     const px = a * x + c * y + e, py = b * x + d * y + f;
     return px >= left && px < right && py >= top && py < bottom;
-  });
-  const source = assets.get(layer.source.ref)!;
+  }, localRadius);
+  const source = sourcePixels(layer.source);
   const pixels = maskedPixels(source, layer.mask);
   let revision = {};
   const paint = (contact: Point): BrushPreview => {

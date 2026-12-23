@@ -1,6 +1,6 @@
 # Sticker Tool — First Technical Prototype Plan
 
-**Status:** APPROVED — Ready for Implementation; no bootstrap or directory changes approved. Android + functioning mobile web.
+**Status:** Historical P0–P6 plan, completed through P6 acceptance. See project state for the active roadmap and root `AGENTS.md` for current authority and verification.
 
 ## Objective
 Validate a responsive layered image editor with nondestructive masks on Android and in a **separate-entry mobile web app**, sharing platform-independent editor-core behavior. POC is **not** required to save editable work or preserve it after exiting.
@@ -49,6 +49,3 @@ Validate a responsive layered image editor with nondestructive masks on Android 
 - R2 benchmark licensed general-subject models BiRefNet-V2 Lite, MODNet and MediaPipe before MVP auto-select commitment; test native/web quality, licensing and runtime costs.
 - R3 validate file/layer limits; R4 implement and verify preset exports; R8–R11 validate device, accessibility, state and browser parity.
 - R5 project persistence/crash recovery and R6 persisted history are **not MVP work**. Session-only undo can be evaluated separately using R6's hybrid research.
-
-## Agent-learning overlay
-P1 planning/context, P2 core tests, P3–P4 debugging/measurement, P5 independent technical review, P6 evidence-based assessment and retrospective. Approval required for all directory creation, renaming and deletion, new dependencies, significant scope shifts and substantial architecture changes.

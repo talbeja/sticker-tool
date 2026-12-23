@@ -67,6 +67,7 @@ export function beginStroke(
   layer: ImageLayer,
   mode: BrushMode,
   inside?: (x: number, y: number) => boolean,
+  radius = brushRadius,
 ) {
   const { width, height } = layer.source;
   const alpha = layer.mask?.copyAlpha() ?? new Uint8Array(width * height).fill(255);
@@ -80,17 +81,17 @@ export function beginStroke(
       previous = to;
       const dx = to.x - from.x, dy = to.y - from.y;
       const length2 = dx * dx + dy * dy;
-      const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - brushRadius));
-      const right = Math.min(width, Math.ceil(Math.max(from.x, to.x) + brushRadius));
-      const top = Math.max(0, Math.floor(Math.min(from.y, to.y) - brushRadius));
-      const bottom = Math.min(height, Math.ceil(Math.max(from.y, to.y) + brushRadius));
+      const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - radius));
+      const right = Math.min(width, Math.ceil(Math.max(from.x, to.x) + radius));
+      const top = Math.max(0, Math.floor(Math.min(from.y, to.y) - radius));
+      const bottom = Math.min(height, Math.ceil(Math.max(from.y, to.y) + radius));
       for (let y = top; y < bottom; y++) {
         for (let x = left; x < right; x++) {
           const i = y * width + x;
           if (alpha[i] === value) continue;
           const u = x + 0.5 - from.x, v = y + 0.5 - from.y;
           const t = length2 ? Math.max(0, Math.min(1, (u * dx + v * dy) / length2)) : 0;
-          if ((u - t * dx) ** 2 + (v - t * dy) ** 2 > brushRadius ** 2) continue;
+          if ((u - t * dx) ** 2 + (v - t * dy) ** 2 > radius ** 2) continue;
           if (inside && !inside(x + 0.5, y + 0.5)) continue;
           alpha[i] = value;
           changed = true;

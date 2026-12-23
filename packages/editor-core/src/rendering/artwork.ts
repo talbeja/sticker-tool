@@ -1,3 +1,6 @@
+import type { ImageSource } from "../layer.ts";
+import type { Artwork } from "../interaction/gestures.ts";
+
 // Original sticker artwork, rasterized once into straight-alpha sRGB bytes.
 export function artwork(ref: string) {
   if (ref !== "Sun" && ref !== "Cloud") throw new Error("Unknown image " + ref);
@@ -51,3 +54,34 @@ export function artwork(ref: string) {
   return pixels;
 }
 export const assets = new Map(["Sun", "Cloud"].map((ref) => [ref, artwork(ref)]));
+
+// Commands retain the frozen source object across layer edits. Key by that
+// identity, not a display name that can be reused in a different session.
+const imported = new WeakMap<ImageSource, { pixels: Uint8Array; art: Artwork }>();
+
+function describe(pixels: Uint8Array, width: number, height: number): Artwork {
+  const alphaAt = (x: number, y: number) => pixels[4 * (y * width + x) + 3];
+  let left = width, top = height, right = 0, bottom = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!alphaAt(x, y)) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x + 1);
+      bottom = y + 1;
+    }
+  }
+  if (!right) throw new Error("This image is completely transparent. Choose another image.");
+  return { alphaAt, bounds: { left, top, right, bottom } };
+}
+
+const samples = new Map(Array.from(assets, ([id, pixels]) => [id, describe(pixels, 256, 256)]));
+export function ownPixels(source: ImageSource, pixels: Uint8Array) {
+  imported.set(source, { pixels, art: describe(pixels, source.width, source.height) });
+}
+export function sourcePixels(source: ImageSource) {
+  return imported.get(source)?.pixels ?? assets.get(source.ref)!;
+}
+export function lookup(ref: string, source: ImageSource) {
+  return imported.get(source)?.art ?? samples.get(ref)!;
+}

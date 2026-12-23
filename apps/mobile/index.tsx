@@ -1,23 +1,27 @@
 import { nativeRenderer } from "./rendering/native.ts";
 import { registerRootComponent } from "expo";
 import { useEffect, useState, useRef, Component, type ReactNode } from "react";
-import { Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions } from "react-native";
+import { Alert, Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions } from "react-native";
 import type { EditorSession } from "@sticker/editor-core";
 import {
-  actions,
   adjust,
   adjustments,
-  changeDemo,
-  demoSession,
   benchmark,
-  measureFrames,
+  demoSession,
+  importImage,
+  layerActions,
   maskControls,
+  measureFrames,
   type MaskPanel,
 } from "@sticker/editor-core/demo";
+import { decodeImage } from "./importing/decode.ts";
+import { pickImageFile, readImageFile } from "./importing/pick.ts";
 import { Preview } from "./interaction/Preview.tsx";
 const started = performance.now();
 const ink = "#152449",
   blue = "#305de7";
+type ImportStatus = { text: string; error?: boolean };
+type LayerAction = ReturnType<typeof layerActions>[number];
 
 function App() {
   const { width, height } = useWindowDimensions();
@@ -25,52 +29,67 @@ function App() {
   const [state, update] = useState(demoSession);
   const [panel, setPanel] = useState<MaskPanel>(null);
   const [renderer] = useState(nativeRenderer);
-  useEffect(() => () => renderer.dispose(), [renderer]);
   const [stress, setStress] = useState(false);
   const [message, setMessage] = useState("");
-  async function evaluate() {
-    if (stress) return stop.current?.();
-    if (busy.current || running || !renderer) return;
-    let cancelled = false;
-    stop.current = () => { cancelled = true; };
-    setStress(true);
-    run(true);
-    try {
-      const result = await benchmark(renderer.stress, setMessage, () => cancelled,
-        () => renders.current, () => new Promise(resolve => requestAnimationFrame(() => resolve())),
-        () => performance.now(), summary => console.log("P6", summary));
-      setMessage(result);
-    } catch (e) {
-      setMessage("P6 stopped "+String(e));
-    } finally {
-      stop.current = undefined;
-      setStress(false);
-      run(false);
-    }
-  }
   const [running, run] = useState(false);
+  const [fixture, setFixture] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
+  const [stats, report] = useState("Measuring startup…");
   const scroll = useRef<ScrollView>(null);
-  const busy = useRef(false),
-    fixture = useRef(true),
-    renders = useRef(0);
+  const stop = useRef<() => void>(undefined);
+  const busy = useRef(false);
+  const renders = useRef(0);
+  const mounted = useRef(true);
+  const operation = useRef(0);
+  const importingRef = useRef(false);
+  const stateRef = useRef(state);
+  const locked = running || importing;
+  stateRef.current = state;
   renders.current++;
   const [lock] = useState(() => (active: boolean) => {
     busy.current = active;
-    scroll.current?.setNativeProps({ scrollEnabled: !active });
+    try {
+      scroll.current?.setNativeProps({ scrollEnabled: !active });
+    } catch {
+      // Already unmounted or detached.
+    }
   });
   const [commit] = useState(() => (s: EditorSession) => {
-    fixture.current = false;
+    operation.current++;
+    stateRef.current = s;
+    setFixture(false);
+    setImportStatus(null);
     update(s);
   });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      operation.current++;
+      importingRef.current = false;
+      renderer.dispose();
+      stop.current?.();
+    };
+  }, [renderer]);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => report(Math.round(performance.now() - started) + " ms startup"));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const mask = maskControls(state, panel, setPanel, commit);
+  const layers = state.document.layers;
+  const layerCount = layers.length;
+  const layerInfo = layerCount === 0 ? "empty" : layerCount === 1 ? "1 layer" : layerCount + " layers";
+
   function control(icon: string, label: string, press: () => void, enabled = true) {
+    const disabled = !enabled || locked;
     return (
       <Pressable
         key={label}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: !enabled || running }}
-        disabled={!enabled || running}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={() => {
           if (!busy.current) press();
         }}
@@ -79,45 +98,148 @@ function App() {
           alignItems: "center",
           justifyContent: "center",
           flex: 1,
-          opacity: !enabled || running || pressed ? 0.45 : 1,
+          opacity: disabled || pressed ? 0.45 : 1,
         })}
       >
         <Text style={{ color: blue, fontSize: 21, fontWeight: "600" }}>{icon}</Text>
       </Pressable>
     );
   }
-  const stop = useRef<() => void>(undefined);
-  useEffect(() => () => stop.current?.(), []);
-  const [stats, report] = useState("Measuring startup…");
-  useEffect(() => {
-    const id = requestAnimationFrame(() => report(Math.round(performance.now() - started) + " ms startup"));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  function button(title: string, icon: string, press: () => void, primary = false) {
-    return (
-      <Pressable
-        key={title}
-        accessibilityRole="button"
-        accessibilityLabel={title}
-        disabled={running}
-        onPress={() => {
-          if (!busy.current) press();
-        }}
-        style={({ pressed }) => ({
-          flex: 1,
-          backgroundColor: primary ? blue : "white",
-          alignItems: "center",
-          borderRadius: 16,
-          paddingVertical: 14,
-          gap: 6,
-          opacity: pressed || running ? 0.6 : 1,
-        })}
-      >
-        <Text style={{ fontSize: 23, lineHeight: 26, color: primary ? "white" : blue }}>{icon}</Text>
-        <Text style={{ fontSize: 13, fontWeight: "600", color: primary ? "white" : ink }}>{title}</Text>
-      </Pressable>
+
+  async function evaluate() {
+    if (stress) return stop.current?.();
+    if (busy.current || locked || !fixture) return;
+    let cancelled = false;
+    stop.current = () => {
+      cancelled = true;
+    };
+    setStress(true);
+    run(true);
+    try {
+      const result = await benchmark(
+        renderer.stress,
+        setMessage,
+        () => cancelled,
+        () => renders.current,
+        () => new Promise((resolve) => requestAnimationFrame(() => resolve())),
+        () => performance.now(),
+        (summary) => console.log("P6", summary),
+      );
+      setMessage(result);
+    } catch (e) {
+      setMessage("P6 stopped " + String(e));
+    } finally {
+      stop.current = undefined;
+      setStress(false);
+      run(false);
+    }
+  }
+
+  function runFrameTest() {
+    if (busy.current || locked || !fixture) return;
+    run(true);
+    stop.current = measureFrames(
+      update,
+      state,
+      (s) => {
+        report(s);
+        stop.current = undefined;
+        run(false);
+      },
+      requestAnimationFrame,
+      cancelAnimationFrame,
+      (s) => console.log("P6 animation", JSON.stringify(s)),
     );
   }
+
+  async function addImage() {
+    if (busy.current || locked || importingRef.current) return;
+    const token = ++operation.current;
+    const base = stateRef.current;
+    const current = () => mounted.current && operation.current === token;
+    importingRef.current = true;
+    lock(true);
+    setImporting(true);
+    setMessage("");
+    setImportStatus({ text: "Choose a local image…" });
+    try {
+      const picked = await pickImageFile();
+      if (!current()) return;
+      if (!picked) {
+        setImportStatus({ text: "Import cancelled." });
+        return;
+      }
+      setImportStatus({ text: "Reading selected image…" });
+      const bytes = await readImageFile(picked);
+      if (!current()) return;
+      setImportStatus({ text: "Adding image…" });
+      const next = await importImage(base, bytes, decodeImage, (layer) => {
+        if (!current() || stateRef.current !== base) throw new Error("Import cancelled.");
+        renderer.stage(layer);
+      });
+      if (!current() || stateRef.current !== base) return;
+      stateRef.current = next;
+      setFixture(false);
+      setPanel(null);
+      update(next);
+      setImportStatus({ text: "Image added." });
+    } catch (error) {
+      if (!current()) return;
+      const text = error instanceof Error && error.message
+        ? error.message
+        : "Could not add this image. Try another one.";
+      setImportStatus({ text, error: true });
+    } finally {
+      importingRef.current = false;
+      if (mounted.current) {
+        setImporting(false);
+        lock(false);
+      }
+    }
+  }
+
+  function applyLayerAction(action: LayerAction) {
+    if (busy.current || locked) return;
+    if (action.label === "Reset") {
+      if (!state.document.layers.length) return;
+      Alert.alert(
+        "Reset layers?",
+        "This removes all layers and edits from the session. This can't be undone.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Reset",
+            style: "destructive",
+            onPress: () => {
+              if (busy.current || !mounted.current) return;
+              const reset = layerActions(stateRef.current).find((item) => item.label === "Reset");
+              if (!reset) return;
+              commit(reset.apply());
+              setPanel(null);
+              setMessage("");
+              setImportStatus({ text: "All layers cleared." });
+            },
+          },
+        ],
+      );
+      return;
+    }
+    commit(action.apply());
+    setPanel(null);
+    setImportStatus(
+      action.label === "Remove"
+        ? { text: "Selected layer removed." }
+        : null,
+    );
+  }
+
+  function positionLabel(index: number, total: number) {
+    if (total === 1) return "only layer";
+    if (index === 0) return "top layer";
+    if (index === total - 1) return "bottom layer";
+    return "layer " + (total - index) + " of " + total;
+  }
+
   return (
     <ScrollView
       ref={scroll}
@@ -150,13 +272,14 @@ function App() {
         </View>
         <Preview
           renderer={renderer}
-          {...{ size, state, running, lock, commit, renders }}
-          verify={!running && fixture.current}
+          {...{ size, state, lock, commit, renders }}
+          running={locked}
+          verify={!locked && fixture}
           tool={mask.tool}
         />
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={{ color: ink, fontWeight: "600", fontSize: width <= 390 ? 12 : 14 }}>
-            256 × 256 px · 2 layers
+            {state.document.width} × {state.document.height} px · {layerInfo}
           </Text>
           <View
             style={{
@@ -174,132 +297,233 @@ function App() {
             {control("+", "Zoom in", () => commit(adjust(state, "Zoom in")))}
           </View>
         </View>
+        <Pressable
+          testID="add-image"
+          accessibilityRole="button"
+          accessibilityLabel={importing ? "Adding image" : "Add image"}
+          accessibilityState={{ disabled: locked, busy: importing }}
+          disabled={locked}
+          onPress={() => {
+            if (!busy.current) addImage();
+          }}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: blue,
+            borderRadius: 14,
+            opacity: locked || pressed ? 0.6 : 1,
+          })}
+        >
+          <Text style={{ color: "white", fontWeight: "800", fontSize: 16 }}>
+            {importing ? "Adding image…" : "Add image"}
+          </Text>
+        </Pressable>
+        {!!importStatus && (
+          <Text
+            testID="import-status"
+            accessibilityLiveRegion="polite"
+            style={{ color: importStatus.error ? "#9b2c2c" : "#445573", fontSize: 13 }}
+          >
+            {importStatus.text}
+          </Text>
+        )}
         <View style={{ padding: 8, backgroundColor: "white", borderRadius: 18, gap: 4 }}>
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {state.document.layers
-              .slice()
-              .reverse()
-              .map(({ id }, i) => {
-                const selected = id === state.selectedLayerId;
+          {layerCount === 0 ? (
+            <Text style={{ color: "#596987", fontSize: 13, paddingVertical: 10, paddingHorizontal: 4 }}>
+              No layers. Add an image to start.
+            </Text>
+          ) : (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {layers
+                .slice()
+                .reverse()
+                .map((layer, i) => {
+                  const selected = layer.id === state.selectedLayerId;
+                  const role = positionLabel(i, layerCount);
+                  const short = layerCount === 1 ? "Only" : i === 0 ? "Top" : i === layerCount - 1 ? "Bottom" : "#" + (layerCount - i);
+                  return (
+                    <Pressable
+                      key={layer.id}
+                      testID={"layer-" + layer.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected, disabled: locked }}
+                      accessibilityLabel={
+                        layer.id + ", " + role + ", " + layer.source.width + " × " + layer.source.height + " pixels"
+                      }
+                      accessibilityHint="Selects this layer"
+                      disabled={locked}
+                      onPress={() => {
+                        if (!busy.current) mask.select(layer.id);
+                      }}
+                      style={{
+                        flexGrow: 1,
+                        flexBasis: "45%",
+                        minWidth: 92,
+                        flexDirection: "row",
+                        gap: 8,
+                        minHeight: 46,
+                        paddingHorizontal: 6,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        borderWidth: 2,
+                        borderColor: selected ? blue : "transparent",
+                        borderRadius: 12,
+                        backgroundColor: selected ? "#e8eeff" : "#f3f6fd",
+                        opacity: locked ? 0.6 : 1,
+                      }}
+                    >
+                      <View
+                        style={{
+                          backgroundColor: layer.id === "Sun" ? "#ffbf36" : layer.id === "Cloud" ? "#68baff" : blue,
+                          width: 19,
+                          height: 19,
+                          borderRadius: 6,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: selected ? "#244dc9" : ink, fontWeight: "700", fontSize: 14, flexShrink: 1 }}
+                      >
+                        {layer.id}
+                      </Text>
+                      <Text style={{ color: "#546381", fontSize: 12 }}>{short}</Text>
+                    </Pressable>
+                  );
+                })}
+            </View>
+          )}
+          {!panel &&
+            (width <= 390 ? [adjustments.slice(0, 4), adjustments.slice(4)] : [adjustments]).map(
+              (row, i) => (
+                <View key={i} style={{ flexDirection: "row" }}>
+                  {row.map(([icon, name]) =>
+                    control(icon, name, () => commit(adjust(state, name)), !!state.selectedLayerId),
+                  )}
+                </View>
+              ),
+            )}
+          {mask.rows.map((row, i) => (
+            <View key={i} style={{ flexDirection: "row", gap: 6 }}>
+              {row.map(({ label, press, disabled, pressed }) => {
+                const off = locked || disabled;
                 return (
                   <Pressable
-                    key={id}
+                    key={label}
                     accessibilityRole="button"
-                    accessibilityState={{ selected, disabled: running }}
-                    accessibilityLabel={id + (i ? ", bottom layer" : ", top layer")}
-                    disabled={running}
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected: pressed, disabled: off }}
+                    disabled={off}
                     onPress={() => {
-                      if (!busy.current) mask.select(id);
+                      if (!busy.current) press();
                     }}
                     style={{
+                      minHeight: 44,
                       flex: 1,
-                      flexDirection: "row",
-                      gap: 8,
-                      height: 46,
                       alignItems: "center",
                       justifyContent: "center",
-                      borderWidth: 2,
-                      borderColor: selected ? blue : "transparent",
                       borderRadius: 12,
-                      backgroundColor: selected ? "#e8eeff" : "#f3f6fd",
+                      backgroundColor: pressed ? blue : "#edf2ff",
+                      opacity: off ? 0.6 : 1,
                     }}
                   >
-                    <View
+                    <Text
                       style={{
-                        backgroundColor: id === "Cloud" ? "#68baff" : "#ffbf36",
-                        width: 19,
-                        height: 19,
-                        borderRadius: 6,
+                        fontSize: width < 360 ? 12 : 14,
+                        color: pressed ? "white" : blue,
+                        fontWeight: "700",
                       }}
-                    />
-                    <Text style={{ color: selected ? "#244dc9" : ink, fontWeight: "700", fontSize: 15 }}>
-                      {id}
+                    >
+                      {label}
                     </Text>
-                    <Text style={{ color: "#546381", fontSize: 12 }}>{i ? "Bottom" : "Top"}</Text>
                   </Pressable>
                 );
               })}
-          </View>
-          {!panel && (width <= 390 ? [adjustments.slice(0, 4), adjustments.slice(4)] : [adjustments]).map(
-            (row, i) => (
-              <View key={i} style={{ flexDirection: "row" }}>
-                {row.map(([icon, name]) =>
-                  control(icon, name, () => commit(adjust(state, name)), !!state.selectedLayerId),
-                )}
-              </View>
-            ),
-          )}
-          {mask.rows.map((row, i) => (
-            <View key={i} style={{ flexDirection: "row", gap: 6 }}>
-              {row.map(({ label, press, disabled, pressed }) => (
-                <Pressable
-                  key={label}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: pressed, disabled: running || disabled }}
-                  disabled={running || disabled}
-                  onPress={() => { if (!busy.current) press(); }}
-                  style={{
-                    minHeight: 44, flex: 1, alignItems: "center", justifyContent: "center",
-                    borderRadius: 12, backgroundColor: pressed ? blue : "#edf2ff",
-                    opacity: running || disabled ? 0.6 : 1,
-                  }}
-                >
-                  <Text style={{ fontSize: width < 360 ? 12 : 14, color: pressed ? "white" : blue, fontWeight: "700" }}>
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
             </View>
           ))}
         </View>
-        {!panel && <View style={{ flexDirection: "row", gap: 7 }}>
-          {actions.map((a, i) =>
-            button(
-              a,
-              ["⇅", "↻", "⊕", "⟲"][i],
-              () => {
-                if (a === "Reset") fixture.current = true;
-                update(changeDemo(state, a));
-              },
-              i === 0,
-            ),
-          )}
-        </View>}
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: "#596987" }}>{running ? stress ? "P6" : "Sampling frames…" : stats}</Text>
-          <Pressable
-            accessibilityRole="button"
-            disabled={running}
-            hitSlop={10}
-            onPress={() => {
-              if (busy.current) return;
-              run(true);
-              stop.current = measureFrames(
-                update,
-                state,
-                (s) => {
-                  report(s);
-                  run(false);
-                },
-                requestAnimationFrame,
-                cancelAnimationFrame,
-                (s) => console.log("P6 animation", JSON.stringify(s)),
-              );
-            }}
-          >
-            <Text style={{ color: blue, fontWeight: "700" }}>Run 10s test</Text>
-          </Pressable>
+        <View style={{ flexDirection: "row", gap: 7 }}>
+          {layerActions(state).map((action) => {
+            const off = locked || action.disabled;
+            const a11y =
+              action.label === "Raise"
+                ? "Raise selected layer"
+                : action.label === "Lower"
+                  ? "Lower selected layer"
+                  : action.label === "Remove"
+                    ? "Remove selected layer"
+                    : "Reset all layers to empty";
+            return (
+              <Pressable
+                key={action.label}
+                testID={"layer-action-" + action.label.toLowerCase()}
+                accessibilityRole="button"
+                accessibilityLabel={a11y}
+                accessibilityState={{ disabled: off }}
+                disabled={off}
+                onPress={() => applyLayerAction(action)}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  minHeight: 46,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: action.label === "Reset" ? "#fff1f0" : "white",
+                  borderRadius: 14,
+                  opacity: off || pressed ? 0.45 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    color: action.label === "Reset" ? "#a4262c" : blue,
+                    fontWeight: "700",
+                    fontSize: width <= 360 ? 12 : 14,
+                  }}
+                >
+                  {action.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
-        <Pressable accessibilityRole="button" disabled={running && !stress} onPress={evaluate}
-          style={{minHeight:44,justifyContent:"center"}}>
-          <Text style={{ color: blue }}>{stress ? "Cancel P6" : "Run P6"}</Text>
-        </Pressable>
-        {!!message && <Text accessibilityLiveRegion="polite">{message}</Text>}
+        {fixture && (
+          <>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ color: "#596987" }}>
+                {running ? (stress ? "P6" : "Sampling frames…") : stats}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Run 10 second test"
+                disabled={running || importing}
+                hitSlop={10}
+                onPress={() => {
+                  if (busy.current) return;
+                  runFrameTest();
+                }}
+              >
+                <Text style={{ color: blue, fontWeight: "700", opacity: running || importing ? 0.45 : 1 }}>
+                  Run 10s test
+                </Text>
+              </Pressable>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={stress ? "Cancel P6" : "Run P6"}
+              disabled={importing || (running && !stress)}
+              onPress={evaluate}
+              style={{ minHeight: 44, justifyContent: "center" }}
+            >
+              <Text style={{ color: blue }}>{stress ? "Cancel P6" : "Run P6"}</Text>
+            </Pressable>
+            {!!message && <Text accessibilityLiveRegion="polite">{message}</Text>}
+          </>
+        )}
       </View>
     </ScrollView>
   );
 }
+
 class Root extends Component<object, { error?: Error }> {
   state: { error?: Error } = {};
   static getDerivedStateFromError(error: Error) {

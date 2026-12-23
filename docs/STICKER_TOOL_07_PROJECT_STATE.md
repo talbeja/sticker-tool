@@ -1,6 +1,10 @@
 # Sticker Tool — Project State
 
-**Updated:** 2026-12-17 · **Stage:** The project owner accepted the P6 results and the recommendation to proceed with conditions. Hands-on editing passed in Expo Go and Chrome on the Pixel 8. TalkBack validation and independent review of the P6 implementation remain open.
+**Updated:** 2026-12-23 · **Stage:** Accepted P6 baseline → local image import and editable image stacks on Android and mobile web. The P1–P6 results below describe that baseline only. `RESET_FINDINGS.md` is advisory, not verification of this checkout.
+
+**Current feature:** Add a local static JPEG, PNG or WebP above the sample or reset to an empty canvas. Image layers, transforms and masks live only in memory. Smoke-checked with Android Expo Go on an emulator and Chrome at mobile dimensions; not a release or physical-device result.
+
+**Roadmap:** Flattened export, then the remaining MVP features. Profiling is driven by observed editing problems, not a P7/P8 prerequisite. TalkBack and broader device coverage remain open.
 
 ## Current scope
 - Portfolio-oriented layer editor for Android, iOS and mobile web; separate `apps/mobile` Expo and `apps/web` React entry; shared pure TypeScript `packages/editor-core`; desktop web deferred.
@@ -11,7 +15,7 @@
 - User research R1–R11 captured in `findings.md`; conclusions are provisional until actual benchmarks, approval and license audits.
 
 ## Research/approval gates
-1. User reviews revised PRD/editor/architecture/POC/agent rules, including D30's removal of persistence.
+1. Root `AGENTS.md` supersedes historical agent workflows, review chains and routine approval gates. Product scope and D30 still apply.
 2. Validate exact Expo/Skia v2/CanvasKit/web setup, with alternative PixiJS only if warranted; benchmark native/mobile-web rendering.
 3. Later pre-MVP: verify licensed auto-selection models (BiRefNet-V2 Lite/MODNet/MediaPipe), actual PNG/WebP constraints, import limits, compatibility and exported-sticker-only browser storage.
 4. Follow AGENTS.md for routine verification. Reserve physical-device checks for major milestones, significant architecture changes and issues that automated environments cannot reliably reproduce.
@@ -150,7 +154,4 @@ For the paired screenshots, reset, select Cloud above Sun, open **Edit mask** an
 
 [Evaluation report, results and manual checklist](STICKER_TOOL_08_PROTOTYPE_EVALUATION.md). Use Expo Go 57.0.9 for the pinned SDK. Run P6 exercises a synthetic source at four sizes through each adapter. The benchmark is opt-in and restores the active session. Cancellation takes effect between frames. On older devices, watch for memory pressure.
 
-The Pixel completed 12 MP on both platforms. The median full masked redraw including readback was 2.81 s in Expo Go and 165 ms in Chrome. Keep both candidates provisional and prioritize a release-build preview and memory investigation. No product cap or renderer change was approved. Safari remains untested.
-
-## Agent workflow
-Codex primary/OpenCode optional; user defines goals and approves meaningful plans; agent writes/tests in feature branches, independent review for high-risk work, strict checks before merge; update docs at milestones. No LICENSE added without permission.
+The Pixel completed 12 MP on both platforms. The median full masked redraw including readback was 2.81 s in Expo Go and 165 ms in Chrome. Both renderers remain provisional. No product cap or renderer change was approved. Safari remains untested.

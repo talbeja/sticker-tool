@@ -30,6 +30,7 @@ export function Preview({
   const [draft, setDraft] = useState<EditorSession>();
   const [brush, setBrush] = useState<BrushPreview>();
   const committed = useRef(state);
+  const held = useRef(false);
   useLayoutEffect(() => {
     committed.current = state;
   }, [state]);
@@ -52,6 +53,7 @@ export function Preview({
     return {
       begin() {
         initial = renders.current;
+        held.current = true;
         lock(true);
       },
       controller,
@@ -59,7 +61,12 @@ export function Preview({
         controller.cancel();
         setBrush(undefined);
         setDraft(undefined);
-        lock(false);
+        // Only release the lock this controller acquired; a parent-driven
+        // lock (for example an in-flight import) must stay in place.
+        if (held.current) {
+          held.current = false;
+          lock(false);
+        }
       },
     };
   });
@@ -91,7 +98,10 @@ export function Preview({
         y: p.locationY,
       })),
     }, tool);
-    if (phase === "up" && !touches.length) lock(false);
+    if (phase === "up" && !touches.length && held.current) {
+      held.current = false;
+      lock(false);
+    }
   }
   const box = tool ? undefined : overlay(current, size);
   return (

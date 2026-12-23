@@ -10,7 +10,7 @@ export interface Artwork {
   bounds: { left: number; top: number; right: number; bottom: number };
   alphaAt(x: number, y: number): number;
 }
-export type ArtworkLookup = (ref: string) => Artwork;
+export type ArtworkLookup = (ref: string, source: ImageLayer["source"]) => Artwork;
 export interface Contact extends Point {
   id: string;
 }
@@ -32,7 +32,10 @@ export interface Gesture {
   preview: EditorSession;
 }
 
-export const clampScale = (v: number) => Math.max(0.1, Math.min(8, v));
+export function clampScale(v: number, layer: ImageLayer) {
+  const fit = 256 / Math.max(layer.source.width, layer.source.height);
+  return Math.max(0.1 * fit, Math.min(8 * fit, v));
+}
 export const clampZoom = (v: number) => Math.max(0.25, Math.min(8, v));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -52,7 +55,7 @@ export function visibleHit(state: EditorSession, point: Point, lookup: ArtworkLo
       y >= 0 &&
       x < layer.source.width &&
       y < layer.source.height &&
-      effectiveAlpha(lookup(layer.source.ref).alphaAt(Math.floor(x), Math.floor(y)),
+      effectiveAlpha(lookup(layer.source.ref, layer.source).alphaAt(Math.floor(x), Math.floor(y)),
         layer.mask?.alphaAt(x, y) ?? 255) > 0
     )
       return layer;
@@ -63,7 +66,7 @@ export function visibleHit(state: EditorSession, point: Point, lookup: ArtworkLo
 export function selectionGeometry(state: EditorSession, size: number, lookup: ArtworkLookup) {
   const layer = state.document.layers.find((l) => l.id === state.selectedLayerId);
   if (!layer) return;
-  const { left, top, right, bottom } = lookup(layer.source.ref).bounds;
+  const { left, top, right, bottom } = lookup(layer.source.ref, layer.source).bounds;
   function local(p: Point) {
     const s = documentToScreen(state.viewport, p);
     return { x: (s.x * size) / state.document.width, y: (s.y * size) / state.document.width };
@@ -144,7 +147,7 @@ export function advanceGesture(g: Gesture, frame: TouchFrame): Gesture {
         after = distance(to, transform);
       if (before < 1e-6 || (target === "rotate" && after < 1e-6)) return g;
       if (target === "resize") {
-        const scale = clampScale((transform.scale * after) / before);
+        const scale = clampScale((transform.scale * after) / before, layer);
         preview = edit({ type: "setLayerTransform", id, transform: { ...transform, scale } }, selected);
       } else {
         const angle = (p: Point) => Math.atan2(p.y - transform.y, p.x - transform.x);

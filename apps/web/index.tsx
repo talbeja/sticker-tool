@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { createRoot } from "react-dom/client";
 import type { EditorSession } from "@sticker/editor-core";
 import {
-  actions,
+  checkFileSize,
+  importImage,
+  layerActions,
   adjust,
   adjustments,
-  changeDemo,
   demoSession,
   benchmark,
   measureFrames,
@@ -81,7 +82,7 @@ function Preview({
   const box = !tool && size && overlay(draft ?? state, size);
   return (
     <div className="stage">
-      <canvas ref={canvas} aria-label="Sun and cloud sticker" onContextMenu={(e) => e.preventDefault()} />
+      <canvas ref={canvas} aria-label="Sticker canvas" onContextMenu={(e) => e.preventDefault()} />
       {brush && (
         <div className="brush" style={{
           left: brush.cursor.left, top: brush.cursor.top,
@@ -106,6 +107,9 @@ function Preview({
 
 function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const importing = useRef(false);
+  const [notice, notify] = useState("");
   const [renderer, setRenderer] = useState<Renderer>();
   const [error, fail] = useState("");
   const [stats, report] = useState("");
@@ -153,6 +157,7 @@ function App() {
     mounted.current = true;
     const el = canvas.current!;
     function lost() {
+      importing.current = false;
       stop.current?.();
       fail("Graphics context lost.");
     }
@@ -168,6 +173,7 @@ function App() {
       })
       .catch((e) => fail(String(e)));
     return () => {
+      importing.current = false;
       mounted.current = false;
       disposed = true;
       el.removeEventListener("webglcontextlost", lost);
@@ -179,6 +185,30 @@ function App() {
     if (renderer && !error) report(Math.round(performance.now()) + " ms startup");
   }, [renderer, error]);
   const disabled = !renderer || running || Boolean(error);
+  const count = state.document.layers.length;
+  async function add(file: File) {
+    if (disabled || !renderer || busy.current || importing.current) return;
+    importing.current = true;
+    run(true);
+    notify("Adding image…");
+    try {
+      checkFileSize(file.size);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!importing.current) return;
+      if (bytes.length !== file.size) throw Error("Incomplete file. Choose another image.");
+      const next = await importImage(state, bytes, renderer.decode, renderer.stage);
+      if (importing.current) {
+        commit(next);
+        notify("");
+      }
+    } catch (e) {
+      if (importing.current) notify(e instanceof Error && !(e instanceof DOMException)
+        ? e.message : "Could not read this file. Choose another image.");
+    } finally {
+      importing.current = false;
+      if (mounted.current) run(false);
+    }
+  }
   const selected = state.selectedLayerId;
   const mask = maskControls(state, panel, setPanel, commit);
   return (
@@ -201,7 +231,7 @@ function App() {
         tool={mask.tool}
       />
       <header>
-        <b>256 × 256 px · 2 layers</b>
+        <b>256 × 256 px · {count} {count === 1 ? "layer" : "layers"}</b>
         <div className="zoom">
           <button
             disabled={disabled}
@@ -216,7 +246,24 @@ function App() {
           </button>
         </div>
       </header>
-      <article>
+      {!panel && <nav>
+        <input type="file" hidden ref={picker} accept="image/jpeg,image/png,image/webp"
+          onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void add(file);
+          }} />
+        <button disabled={disabled} onClick={() => picker.current?.click()}>Add image</button>
+        {layerActions(state).map(({ label, disabled: unavailable, apply }) => (
+          <button key={label} disabled={disabled || unavailable} onClick={() => {
+            if (label === "Reset" && count && !window.confirm("Remove all layers and edits?")) return;
+            notify("");
+            commit(apply());
+          }}>{label}</button>
+        ))}
+      </nav>}
+      {notice && <output role="status">{notice}</output>}
+      {count > 0 && <article>
         <div className="layers">
           {state.document.layers
             .slice()
@@ -225,13 +272,13 @@ function App() {
               <button
                 key={id}
                 disabled={disabled}
-                aria-label={id + (i ? ", bottom layer" : ", top layer")}
+                aria-label={`${id}, layer ${count - i} of ${count}`}
                 aria-pressed={id === selected}
                 onClick={() => mask.select(id)}
               >
-                <i className={id} />
+                <i className={id.startsWith("Image ") ? "photo" : id} />
                 {id}
-                <small>{i ? "Bottom" : "Top"}</small>
+                <small>{!i ? "Top" : i === count - 1 ? "Base" : `#${count - i}`}</small>
               </button>
             ))}
         </div>
@@ -257,23 +304,8 @@ function App() {
             ))}
           </div>
         ))}
-      </article>
-      {!panel && <nav>
-        {actions.map((a, i) => (
-          <button
-            key={a}
-            aria-label={a}
-            disabled={disabled}
-            onClick={() => {
-              if (a === "Reset") fixture.current = true;
-              update(changeDemo(state, a));
-            }}
-          >
-            <span>{["⇅", "↻", "⊕", "⟲"][i]}</span>
-            {a}
-          </button>
-        ))}
-      </nav>}
+      </article>}
+      {fixture.current && !importing.current && <>
       <header>
         {running ? stress ? "P6" : "Sampling frames…" : stats}
         <button
@@ -300,6 +332,7 @@ function App() {
         {stress ? "Cancel P6" : "Run P6"}
       </button>
       {message && <output>{message}</output>}
+      </>}
     </section>
   );
 }

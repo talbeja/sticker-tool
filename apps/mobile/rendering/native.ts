@@ -47,6 +47,7 @@ export function nativeRenderer() {
   }
   let tested = false;
   return {
+    stage: images.stage,
     stress(sources: Sources) {
       const pool = cache(sources);
       try {

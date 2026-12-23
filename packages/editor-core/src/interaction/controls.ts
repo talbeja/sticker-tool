@@ -1,7 +1,8 @@
 import { pacing } from "../rendering/benchmark.ts";
 import type { EditorSession } from "../session.ts";
 import { applyCommand } from "../commands.ts";
-import { assets } from "../rendering/artwork.ts";
+import { lookup } from "../rendering/artwork.ts";
+export { lookup };
 import { brushGesture, type BrushPreview, type MaskTool } from "./brush.ts";
 import type { BrushMode } from "../mask.ts";
 import {
@@ -10,30 +11,9 @@ import {
   clampScale,
   clampZoom,
   selectionGeometry,
-  type Artwork,
   type Gesture,
   type TouchFrame,
 } from "./gestures.ts";
-
-const artwork = new Map<string, Artwork>();
-for (const [id, bytes] of assets) {
-  const alphaAt = (x: number, y: number) => bytes[4 * (y * 256 + x) + 3];
-  let left = 256,
-    top = 256,
-    right = 0,
-    bottom = 0;
-  for (let y = 0; y < 256; y++) {
-    for (let x = 0; x < 256; x++) {
-      if (!alphaAt(x, y)) continue;
-      left = Math.min(left, x);
-      top = Math.min(top, y);
-      right = Math.max(right, x + 1);
-      bottom = Math.max(bottom, y + 1);
-    }
-  }
-  artwork.set(id, { alphaAt, bounds: { left, top, right, bottom } });
-}
-export const lookup = (id: string) => artwork.get(id)!;
 
 export type MaskPanel = { mode: BrushMode; original: boolean } | null;
 export function maskControls(
@@ -131,7 +111,7 @@ export function adjust(state: EditorSession, action: Adjustment) {
         id,
         transform: {
           ...transform,
-          scale: clampScale(transform.scale * (action === "Shrink layer" ? 1 / 1.1 : 1.1)),
+          scale: clampScale(transform.scale * (action === "Shrink layer" ? 1 / 1.1 : 1.1), layer),
         },
       }).state;
     default:

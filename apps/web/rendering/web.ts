@@ -65,6 +65,21 @@ export async function webRenderer(element: HTMLCanvasElement) {
     });
   let tested = false;
   return {
+    stage: images.stage,
+    decode(bytes: Uint8Array, width: number, height: number) {
+      const image = kit.MakeImageFromEncoded(bytes);
+      if (!image) throw Error("Unsupported image");
+      try {
+        if (image.width() !== width || image.height() !== height) throw Error("Unexpected dimensions");
+        const data = image.readPixels(0, 0, {
+          ...info, width, height, alphaType: kit.AlphaType.Unpremul,
+        });
+        if (!(data instanceof Uint8Array)) throw Error("Cannot read pixels");
+        return data;
+      } finally {
+        image.delete();
+      }
+    },
     stress(sources: Sources) {
       const pool = cache(sources);
       return {

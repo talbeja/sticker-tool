@@ -12,6 +12,7 @@ import { clampZoom } from "../interaction/gestures.ts";
 export * from "../interaction/controls.ts";
 export type { BrushPreview, MaskTool } from "../interaction/brush.ts";
 export { imageCache } from "./masked.ts";
+export { checkFileSize, importImage, layerActions } from "../importImage.ts";
 
 export const actions = ["Reorder", "Transform", "Zoom", "Reset"] as const;
 export type Action = (typeof actions)[number];
