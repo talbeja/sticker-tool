@@ -12,10 +12,12 @@
 1. `STICKER_TOOL_01_PRODUCT.md` — product behavior and MVP scope (highest authority for behavior).
 2. `STICKER_TOOL_02_EDITOR_SPEC.md` — precise editing and export contracts.
 3. `STICKER_TOOL_03_ARCHITECTURE.md` — implementation boundaries and candidate technologies.
-4. `STICKER_TOOL_04_PROTOTYPE_PLAN.md` — first technical milestone.
-5. `STICKER_TOOL_05_AGENT_RULES_DRAFT.md` — draft AGENTS.md.
+4. `STICKER_TOOL_04_PROTOTYPE_PLAN.md` — historical prototype plan.
+5. `STICKER_TOOL_05_AGENT_RULES_DRAFT.md` — historical draft; root `AGENTS.md` governs current work.
 6. `STICKER_TOOL_06_DECISIONS_AND_RISKS.md` — supersession and unresolved research.
-7. `STICKER_TOOL_07_PROJECT_STATE.md` — current status and next actions.
+7. [Project state](STICKER_TOOL_07_PROJECT_STATE.md) — current implementation and verification.
+8. [Prototype evaluation](STICKER_TOOL_08_PROTOTYPE_EVALUATION.md) — P6 evidence and limitations.
+9. [MVP roadmap](STICKER_TOOL_09_MVP_ROADMAP.md) — active delivery sequence and milestone checks.
 
 ## Consistency checks
 - Advanced editor is the long-term vision; MVP comprises image/text layers, transformations, basic effects, selected cutout tools, exported-sticker library and PNG/WebP presets.

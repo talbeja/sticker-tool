@@ -4,7 +4,9 @@
 
 **Current feature:** Add a local static JPEG, PNG or WebP above the sample or reset to an empty canvas. Image layers, transforms and masks live only in memory. Smoke-checked with Android Expo Go on an emulator and Chrome at mobile dimensions; not a release or physical-device result.
 
-**Roadmap:** Flattened export, then the remaining MVP features. Profiling is driven by observed editing problems, not a P7/P8 prerequisite. TalkBack and broader device coverage remain open.
+**Next:** [MVP roadmap](STICKER_TOOL_09_MVP_ROADMAP.md) phase 1 — export a flattened transparent PNG on Android and mobile web, then add WebP and WhatsApp presets. Begin segmentation research, UI/UX sketches and iOS setup alongside export. Profiling is driven by observed editing problems, not a P7/P8 prerequisite. TalkBack and broader device coverage remain open.
+
+**Import baseline (`5f97c92`):** 65 core tests passed, including orientation, mask independence, renderer lifetime and import failure handling. All three workspace type checks and the production web build passed. Import guards are provisional, not guaranteed device limits. Export and iOS validation remain open.
 
 ## Current scope
 - Portfolio-oriented layer editor for Android, iOS and mobile web; separate `apps/mobile` Expo and `apps/web` React entry; shared pure TypeScript `packages/editor-core`; desktop web deferred.
