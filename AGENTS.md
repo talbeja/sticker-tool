@@ -1,49 +1,32 @@
-## Autonomy and permissions
+# Sticker Tool — engineering mandate
 
-Operate autonomously within the scope of an approved task.
+Build a feature-rich, polished, professionally engineered sticker editor for mobile web, Android and iOS. This is a portfolio and AI-workflow learning project with potential future commercial reuse, not a production service requiring commercial-scale assurance today. Favor product value, correctness, maintainability and timely delivery together.
 
-You may:
-- Create, modify, move, and delete files or directories needed to complete the task.
-- Run development commands, tests, builds, formatters, and generators.
-- Install routine, well-established dependencies compatible with the existing architecture.
-- Refactor existing code without changing agreed behavior or architecture.
-- Fix related issues discovered during implementation when they are small and low-risk.
+## Scope and architecture
+- Product: `docs/STICKER_TOOL_01_PRODUCT.md`; architecture: `docs/STICKER_TOOL_03_ARCHITECTURE.md`; current progress: `docs/STICKER_TOOL_07_PROJECT_STATE.md`. Read relevant sections only. Consult milestone history only when needed.
+- Keep `packages/editor-core` pure and platform-independent; `apps/mobile` is Expo native; `apps/web` is separate React mobile web. Preserve equivalent editing behavior where required.
+- Preserve source pixels, nondestructive masks, coordinate and alpha semantics, and correct resource lifecycles.
+- Editor documents, masks and undo state are session-only. Persist only exported stickers. Editable-project persistence, crash recovery, desktop web and backend infrastructure remain outside MVP unless the owner changes scope.
 
-Request explicit approval before:
-- Making significant architectural or technology-stack changes.
-- Changing MVP requirements, acceptance criteria, or approved task scope substantially.
-- Introducing major dependencies, frameworks, external services, or paid services.
-- Performing destructive Git operations, deleting substantial existing work, or changing repository visibility/licensing.
-- Uploading private data, introducing cloud processing, or handling credentials in new ways.
+## Authority
+An owner request authorizes routine work within its scope: implementation, ordinary dependencies, local commands, tests, builds, bounded refactoring and related low-risk fixes. The primary agent owns technical decisions and may implement, delegate, debug and integrate directly. Workers resolve routine decisions within their briefs.
 
-**An approved task grants permission for its routine implementation steps. Do not request repeated approval for predictable operations within that scope.**
+Ask the owner only for material product/UX or scope changes, significant architectural or stack changes, major dependencies or external/paid services, meaningful privacy/security exposure, destructive Git operations or substantial deletion, or new consequential personal-device risks. Present consequences and a recommendation, not technical audit questions. A known, authorized routine operation needs no repeated approval. Do not bypass tool permissions or genuine safety controls.
 
-When uncertain, prefer safe, reversible actions. Ask for approval only when the decision has meaningful consequences or exceeds the agreed scope.
+## Delivery
+- For a clear request, proceed; no separate plan approval. For substantial work, briefly identify outcome, boundaries and acceptance checks; ask only if an approval condition above applies.
+- Choose the simplest reliable implementation using existing patterns. No speculative abstractions, new infrastructure, or commercial hardening without a present need.
+- Prefer direct work for small or tightly coupled changes; delegate independent deliverables when parallelism or independent judgment adds value. No mandatory agent pipeline.
+- Finish once the requested outcome and required checks are satisfied. Do not pursue optional uncertainty unless it could materially change the decision. After two failed attempts at the same issue, reassess, change approach or report the blocker; do not repeat blindly.
+- Update active documentation only when product, architecture or progress materially changes. Historical evidence is not automatically an active requirement. Respect explicit current acceptance and safety requirements; resolve conflicting historical rules rather than silently ignoring them.
 
-## Workflow
+## Verification
+The implementer owns initial verification. Select checks by changed behavior and risk:
+- Docs or nonbehavioral edits: inspect diff; no unrelated builds/tests.
+- Routine fixes/features: focused regression/behavior tests and relevant type/build checks; UI changes need a representative visual or interaction check where practical.
+- Shared logic, rendering, masks, export or resource lifecycle: meaningful deterministic tests plus affected-platform integration checks; verify actual exported output when relevant. Check broader suites when shared interfaces or release readiness warrant them.
+- Performance: representative measurements sufficient for the decision; exhaustive profiling only for a justified requirement. Physical devices only for milestone readiness or behavior not credibly verified otherwise; respect device safety and owner access boundaries.
+Use existing tests and batch predictable UI actions into short observable sequences. Reuse passing evidence when relevant inputs have not changed. Separate product failures from harness/environment failures. If a harness issue consumes about 10 minutes or two focused attempts, reassess necessity and alternatives; report unverified required behavior honestly. Do not build a framework for a one-off check. Never mark an unrun test as passed or waive a required check to meet a budget.
 
-1. Read relevant project instructions and specifications.
-2. For substantial tasks, present a concise implementation plan and acceptance criteria for approval.
-3. After approval, implement autonomously without unnecessary interruptions.
-4. Run applicable tests, inspect changes, and resolve reasonable failures.
-5. Commit and merge only when required checks pass, acceptance criteria are met, and significant review findings are resolved.
-6. Report completed work, verification results, important decisions, and unresolved issues.
-
-For small, clearly scoped tasks, proceed without a separate planning approval.
-
-Update documentation after meaningful changes or milestones, not after every minor edit.
-
-## Testing and Verification
-
-- Agents are responsible for testing and verifying their own implementations.
-- Agents may independently choose, create, and improve tests, testing frameworks, fixtures, and local testing environments as appropriate.
-- Run all relevant automated tests before considering a task complete. Prefer testing actual behavior over merely checking compilation.
-- Use available tools to independently test UI interactions, including browser automation and Android emulators when practical.
-- Do not ask the user to perform tests that can reasonably be executed by an agent.
-- Physical-device testing is reserved for major milestones, significant architectural changes, or issues that cannot be reliably reproduced in automated environments.
-- When tests fail, investigate and attempt reasonable fixes before reporting a blocker.
-- Clearly report what was tested, what passed or failed, and what could not be verified. Never claim unperformed tests passed.
-- Do not merge changes unless applicable verification passes and significant findings are resolved.
-- Agents may install and configure routine testing tools, dependencies, emulators, and temporary test infrastructure without requesting separate approval, provided they stay within the approved workspace, use trusted sources, and avoid destructive or security-sensitive operations.
-
-Testing approaches may evolve with the project. No specific testing framework or test suite is mandatory unless established by an approved technical decision.
+## Integration and reporting
+Inspect the final diff and resolve material defects. Independent testing/review is selective, not a prerequisite for every change. Do not merge with failing applicable required checks or unresolved material defects. Commit/merge only within authorized repository workflow; do not push or perform destructive Git operations without authorization. Report delivered behavior, checks actually run, meaningful limitations and any owner decision needed. Keep incidental logs and worker histories out of the owner summary.
