@@ -55,7 +55,7 @@ The [product requirements](STICKER_TOOL_01_PRODUCT.md) define scope, the [editor
 ## Start alongside PNG export
 
 - **Automatic segmentation research:** Screen BiRefNet-V2 Lite, MODNet and MediaPipe candidates for subject coverage and separate code, model-weight and redistribution terms. Compare eligible options on the same rights-cleared people, pet and object images. Record edge quality, runtime support, download size, latency and peak memory. Deliver a shortlist and evidence gaps, not a dependency commitment.
-- **UI/UX design:** Sketch the main flow and the smallest-screen editor first. Walk through adding a second photo, refining a mask, undoing a stroke and exporting. Resolve navigation and tool placement before investing in visual polish.
+- **UI/UX design:** Follow the [UI/UX workbook](STICKER_TOOL_10_UI_UX_WORKBOOK.md) to sketch the main flow and the smallest-screen editor first. Walk through adding a second photo, refining a mask, undoing a stroke and exporting. Resolve navigation and tool placement before investing in visual polish.
 - **iOS environment preparation:** Identify available iPhone, Safari, compatible Expo client and Mac/Xcode access. Start with a real import → mask → PNG save/open check on Safari and native iOS where available. Record versions and gaps separately; do not assume Android results apply to iOS.
 
 ## Outside this roadmap
