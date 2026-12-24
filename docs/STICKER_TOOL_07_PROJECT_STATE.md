@@ -1,12 +1,16 @@
 # Sticker Tool — Project State
 
-**Updated:** 2026-12-23 · **Stage:** Accepted P6 baseline → local image import and editable image stacks on Android and mobile web. The P1–P6 results below describe that baseline only. `RESET_FINDINGS.md` is advisory, not verification of this checkout.
+**Updated:** 2026-12-23 · **Stage:** Local image import, editable image stacks and flattened PNG export on Android and mobile web. The P1–P6 results below describe that baseline only. `RESET_FINDINGS.md` is advisory, not verification of this checkout.
 
-**Current feature:** Add a local static JPEG, PNG or WebP above the sample or reset to an empty canvas. Image layers, transforms and masks live only in memory. Smoke-checked with Android Expo Go on an emulator and Chrome at mobile dimensions; not a release or physical-device result.
+**Current feature:** Add a local static JPEG, PNG or WebP above the sample or reset to an empty canvas. Export PNG renders committed layers and masks from source pixels to a transparent Skia/CanvasKit surface. The 256-unit document and display viewport do not set output resolution. Choose 1024² or 2048² (default); these are provisional working sizes, not a final quality ceiling. Only the flattened file leaves the session.
 
-**Next:** [MVP roadmap](STICKER_TOOL_09_MVP_ROADMAP.md) phase 1 — export a flattened transparent PNG on Android and mobile web, then add WebP and WhatsApp presets. Begin segmentation research, UI/UX sketches and iOS setup alongside export. Profiling is driven by observed editing problems, not a P7/P8 prerequisite. TalkBack and broader device coverage remain open.
+**Next:** [MVP roadmap](STICKER_TOOL_09_MVP_ROADMAP.md) phase 1 — high-quality WebP and WhatsApp presets. Confirm full-quality dimensions and the WhatsApp quality floor before finalizing presets. Profiling is driven by observed editing problems, not a P7/P8 prerequisite. TalkBack and broader device coverage remain open.
 
-**Import baseline (`5f97c92`):** 65 core tests passed, including orientation, mask independence, renderer lifetime and import failure handling. All three workspace type checks and the production web build passed. Import guards are provisional, not guaranteed device limits. Export and iOS validation remain open.
+**PNG verification:** 68 tests passed, including real CanvasKit PNG round trips and encoder failure cleanup. All workspace type checks, the production web build and Android Expo bundle passed. Decoded both sizes from each platform with Pillow; no physical-device or iOS claim.
+- Android API 37 emulator / Expo Go: saved to a user-selected folder. Two imported PNGs retained a one-pixel source detail, partial alpha, rotated clipping, mask and overlap order. Identical 2048 files before/after zoom. Back cancelled without writing and editing remained usable. Creation, write and length failures checked with mocks only; a failed provider write may leave an incomplete file.
+- Chrome with mobile viewports (320/360 CSS px, DPR 1/2): verified source detail, alpha, transformed overlap, reorder, mask even during Show original, and identical bytes after navigation or retrying a failed or cancelled download. Browser download completion and cancellation after handoff are not observable by the app.
+
+**Import baseline (`5f97c92`):** 65 core tests passed, including orientation, mask independence, renderer lifetime and import failure handling. All three workspace type checks and the production web build passed. Import guards are provisional, not guaranteed device limits.
 
 ## Current scope
 - Portfolio-oriented layer editor for Android, iOS and mobile web; separate `apps/mobile` Expo and `apps/web` React entry; shared pure TypeScript `packages/editor-core`; desktop web deferred.

@@ -24,4 +24,5 @@ export {
 } from "./src/mask.ts";
 export type { EditorError, Result } from "./src/validation.ts";
 export * from "./src/rendering/frame.ts";
+export * from "./src/rendering/export.ts";
 export * from "./src/interaction/gestures.ts";

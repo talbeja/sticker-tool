@@ -5,6 +5,7 @@ import {
   ClipOp,
   ColorType,
   FilterMode,
+  ImageFormat,
   MipmapMode,
   Skia,
   type SkCanvas,
@@ -12,7 +13,7 @@ import {
 // Metro needs the source view for React Native codegen.
 export const { SkiaPictureView } =
   require("@shopify/react-native-skia/src/views/SkiaPictureView") as typeof import("@shopify/react-native-skia/lib/commonjs/views/SkiaPictureView");
-import { describeFrame, drawFrame, type EditorSession } from "@sticker/editor-core";
+import { checkedPng, describeFrame, drawFrame, exportFrame, type EditorSession, type Frame } from "@sticker/editor-core";
 import { type Sources, imageCache, maskFixture, checkPixels, checkMaskPixels, type BrushPreview } from "@sticker/editor-core/demo";
 
 const info = { width: 256, height: 256, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Premul };
@@ -26,8 +27,7 @@ export function nativeRenderer() {
     }
   }, image => image.dispose(), sources);
   const images = cache();
-  function draw(canvas: SkCanvas, state: EditorSession, draft?: BrushPreview, bypass?: string, pool = images) {
-    const frame = describeFrame(state, bypass);
+  function draw(canvas: SkCanvas, frame: Frame, draft?: BrushPreview, pool = images) {
     pool.prepare(frame);
     drawFrame(frame, {
       begin(view, w, h) {
@@ -48,6 +48,25 @@ export function nativeRenderer() {
   let tested = false;
   return {
     stage: images.stage,
+    png(state: EditorSession, size: number) {
+      const frame = exportFrame(state.document, size);
+      const surface = Skia.Surface.Make(size, size);
+      if (!surface) throw Error("Cannot allocate export surface.");
+      try {
+        const target = surface.getCanvas();
+        target.clear(Skia.Color("transparent"));
+        draw(target, frame);
+        surface.flush();
+        const image = surface.makeImageSnapshot();
+        try {
+          return checkedPng(image.encodeToBytes(ImageFormat.PNG), size);
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        surface.dispose();
+      }
+    },
     stress(sources: Sources) {
       const pool = cache(sources);
       try {
@@ -57,7 +76,7 @@ export function nativeRenderer() {
         return {
           draw(state: EditorSession) {
             canvas.clear(Skia.Color("transparent"));
-            draw(canvas,state,undefined,undefined,pool);
+            draw(canvas, describeFrame(state), undefined, pool);
             surface.flush();
           },
           read: () => canvas.readPixels(16,128,{...info,width:1,height:1}),
@@ -71,7 +90,7 @@ export function nativeRenderer() {
       const recorder = Skia.PictureRecorder();
       try {
         const canvas = recorder.beginRecording(Skia.XYWHRect(0, 0, 256, 256));
-        draw(canvas, state, draft, bypass);
+        draw(canvas, describeFrame(state, bypass), draft);
         const picture = recorder.finishRecordingAsPicture();
         try {
           if (verify) {
@@ -83,7 +102,7 @@ export function nativeRenderer() {
                 target.readPixels(x, y, { ...info, width: 1, height: 1 });
               if (!tested) {
                 target.clear(Skia.Color("transparent"));
-                draw(target, maskFixture());
+                draw(target, describeFrame(maskFixture()));
                 surface.flush();
                 console.log("Skia mask probes", checkMaskPixels(read), "images", images.size);
                 tested = true;

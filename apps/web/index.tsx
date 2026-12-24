@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
-import type { EditorSession } from "@sticker/editor-core";
+import { pngSizes, type EditorSession } from "@sticker/editor-core";
 import {
   checkFileSize,
   importImage,
@@ -110,6 +110,7 @@ function App() {
   const picker = useRef<HTMLInputElement>(null);
   const importing = useRef(false);
   const [notice, notify] = useState("");
+  const [outputSize, setOutputSize] = useState<number>(pngSizes[1]);
   const [renderer, setRenderer] = useState<Renderer>();
   const [error, fail] = useState("");
   const [stats, report] = useState("");
@@ -151,6 +152,7 @@ function App() {
   renders.current++;
   const [commit] = useState(() => (s: EditorSession) => {
     fixture.current = false;
+    notify("");
     update(s);
   });
   useEffect(() => {
@@ -186,6 +188,28 @@ function App() {
   }, [renderer, error]);
   const disabled = !renderer || running || Boolean(error);
   const count = state.document.layers.length;
+  function downloadPng() {
+    if (disabled || !renderer || !count || busy.current) return;
+    try {
+      const bytes = renderer.png(state, outputSize);
+      const link = document.createElement("a");
+      link.download = `sticker-${outputSize}.png`;
+      const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/png" });
+      const url = URL.createObjectURL(blob);
+      try {
+        link.href = url;
+        document.body.append(link);
+        link.click();
+        notify("PNG download requested. Check your browser’s downloads.");
+      } finally {
+        link.remove();
+        // Mobile browsers can consume the URL after click() returns.
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }
+    } catch {
+      notify("Could not export PNG. Check downloads or try a smaller size.");
+    }
+  }
   async function add(file: File) {
     if (disabled || !renderer || busy.current || importing.current) return;
     importing.current = true;
@@ -231,7 +255,7 @@ function App() {
         tool={mask.tool}
       />
       <header>
-        <b>256 × 256 px · {count} {count === 1 ? "layer" : "layers"}</b>
+        <b>Square canvas · {count} {count === 1 ? "layer" : "layers"}</b>
         <div className="zoom">
           <button
             disabled={disabled}
@@ -262,6 +286,13 @@ function App() {
           }}>{label}</button>
         ))}
       </nav>}
+      <div className="mask" role="group" aria-label="PNG export">
+        {pngSizes.map(size => (
+          <button key={size} disabled={disabled} aria-pressed={size === outputSize}
+            onClick={() => setOutputSize(size)}>{size} × {size}</button>
+        ))}
+        <button disabled={disabled || !count} onClick={downloadPng}>Export PNG</button>
+      </div>
       {notice && <output role="status">{notice}</output>}
       {count > 0 && <article>
         <div className="layers">

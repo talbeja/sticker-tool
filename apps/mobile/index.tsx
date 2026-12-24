@@ -2,7 +2,7 @@ import { nativeRenderer } from "./rendering/native.ts";
 import { registerRootComponent } from "expo";
 import { useEffect, useState, useRef, Component, type ReactNode } from "react";
 import { Alert, Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions } from "react-native";
-import type { EditorSession } from "@sticker/editor-core";
+import { pngSizes, type EditorSession } from "@sticker/editor-core";
 import {
   adjust,
   adjustments,
@@ -17,11 +17,19 @@ import {
 import { decodeImage } from "./importing/decode.ts";
 import { pickImageFile, readImageFile } from "./importing/pick.ts";
 import { Preview } from "./interaction/Preview.tsx";
+import { pickSaveDirectory, writePngFile } from "./savePng.ts";
 const started = performance.now();
 const ink = "#152449",
   blue = "#305de7";
-type ImportStatus = { text: string; error?: boolean };
+type Status = { text: string; error?: boolean };
 type LayerAction = ReturnType<typeof layerActions>[number];
+type PngSize = (typeof pngSizes)[number];
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
 
 function App() {
   const { width, height } = useWindowDimensions();
@@ -34,7 +42,10 @@ function App() {
   const [running, run] = useState(false);
   const [fixture, setFixture] = useState(true);
   const [importing, setImporting] = useState(false);
-  const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
+  const [importStatus, setImportStatus] = useState<Status | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<Status | null>(null);
+  const [exportSize, setExportSize] = useState<PngSize>(2048);
   const [stats, report] = useState("Measuring startup…");
   const scroll = useRef<ScrollView>(null);
   const stop = useRef<() => void>(undefined);
@@ -43,8 +54,9 @@ function App() {
   const mounted = useRef(true);
   const operation = useRef(0);
   const importingRef = useRef(false);
+  const exportingRef = useRef(false);
   const stateRef = useRef(state);
-  const locked = running || importing;
+  const locked = running || importing || exporting;
   stateRef.current = state;
   renders.current++;
   const [lock] = useState(() => (active: boolean) => {
@@ -60,6 +72,7 @@ function App() {
     stateRef.current = s;
     setFixture(false);
     setImportStatus(null);
+    setExportStatus(null);
     update(s);
   });
   useEffect(() => {
@@ -68,6 +81,7 @@ function App() {
       mounted.current = false;
       operation.current++;
       importingRef.current = false;
+      exportingRef.current = false;
       renderer.dispose();
       stop.current?.();
     };
@@ -80,6 +94,7 @@ function App() {
   const layers = state.document.layers;
   const layerCount = layers.length;
   const layerInfo = layerCount === 0 ? "empty" : layerCount === 1 ? "1 layer" : layerCount + " layers";
+  const exportOff = locked || layerCount === 0;
 
   function control(icon: string, label: string, press: () => void, enabled = true) {
     const disabled = !enabled || locked;
@@ -161,6 +176,7 @@ function App() {
     lock(true);
     setImporting(true);
     setMessage("");
+    setExportStatus(null);
     setImportStatus({ text: "Choose a local image…" });
     try {
       const picked = await pickImageFile();
@@ -193,6 +209,52 @@ function App() {
       importingRef.current = false;
       if (mounted.current) {
         setImporting(false);
+        lock(false);
+      }
+    }
+  }
+
+  async function exportPng() {
+    if (busy.current || locked || exportingRef.current) return;
+    const token = ++operation.current;
+    const current = () => mounted.current && operation.current === token;
+    const size = exportSize;
+    exportingRef.current = true;
+    lock(true);
+    setExporting(true);
+    setImportStatus(null);
+    setExportStatus({ text: "Choose where to save the PNG…" });
+    try {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (!current()) return;
+      const directory = await pickSaveDirectory();
+      if (!current()) return;
+      if (!directory) {
+        setExportStatus({ text: "Export cancelled." });
+        return;
+      }
+      setExportStatus({ text: `Rendering ${size} × ${size} PNG…` });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (!current()) return;
+      const bytes = renderer.png(stateRef.current, size);
+      if (!current()) return;
+      setExportStatus({ text: "Saving PNG…" });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (!current()) return;
+      const saved = writePngFile(directory, bytes, size);
+      if (!current()) return;
+      setExportStatus({ text: `Saved ${saved.name} · ${formatBytes(saved.bytes)}.` });
+    } catch (error) {
+      if (!current()) return;
+      const text =
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not export this sticker. Try again.";
+      setExportStatus({ text, error: true });
+    } finally {
+      exportingRef.current = false;
+      if (mounted.current) {
+        setExporting(false);
         lock(false);
       }
     }
@@ -278,8 +340,16 @@ function App() {
           tool={mask.tool}
         />
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: ink, fontWeight: "600", fontSize: width <= 390 ? 12 : 14 }}>
-            {state.document.width} × {state.document.height} px · {layerInfo}
+          <Text
+            style={{
+              color: ink,
+              fontWeight: "600",
+              fontSize: width <= 390 ? 12 : 14,
+              flexShrink: 1,
+              marginRight: 8,
+            }}
+          >
+            {state.document.width} × {state.document.height} document units · {layerInfo}
           </Text>
           <View
             style={{
@@ -326,6 +396,92 @@ function App() {
             style={{ color: importStatus.error ? "#9b2c2c" : "#445573", fontSize: 13 }}
           >
             {importStatus.text}
+          </Text>
+        )}
+        <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+          <View
+            style={{
+              flexDirection: "row",
+              backgroundColor: "white",
+              borderRadius: 14,
+              padding: 3,
+              gap: 2,
+            }}
+          >
+            {pngSizes.map((size) => {
+              const selected = exportSize === size;
+              const off = locked;
+              return (
+                <Pressable
+                  key={size}
+                  testID={"export-size-" + size}
+                  accessibilityRole="radio"
+                  accessibilityLabel={size + " by " + size + " pixels"}
+                  accessibilityState={{ checked: selected, disabled: off }}
+                  disabled={off}
+                  onPress={() => {
+                    if (!busy.current) setExportSize(size);
+                  }}
+                  style={{
+                    minHeight: 42,
+                    minWidth: 58,
+                    paddingHorizontal: 6,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 11,
+                    borderWidth: 2,
+                    borderColor: selected ? blue : "transparent",
+                    backgroundColor: selected ? "#e8eeff" : "transparent",
+                    opacity: off ? 0.45 : 1,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: selected ? "#244dc9" : "#445573",
+                      fontWeight: "700",
+                      fontSize: 13,
+                    }}
+                  >
+                    {size} px
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable
+            testID="export-png"
+            accessibilityRole="button"
+            accessibilityLabel={exporting ? "Saving PNG" : "Export PNG"}
+            accessibilityHint={
+              "Saves a transparent " + exportSize + " by " + exportSize + " pixel PNG to a folder you choose"
+            }
+            accessibilityState={{ disabled: exportOff, busy: exporting }}
+            disabled={exportOff}
+            onPress={() => {
+              if (!busy.current) exportPng();
+            }}
+            style={({ pressed }) => ({
+              flex: 1,
+              minHeight: 48,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: ink,
+              borderRadius: 14,
+              opacity: exportOff || pressed ? 0.55 : 1,
+            })}
+          >
+            <Text style={{ color: "white", fontWeight: "800", fontSize: 15 }}>
+              {exporting ? "Saving PNG…" : "Export PNG"}
+            </Text>
+          </Pressable>
+        </View>
+        {!!exportStatus && (
+          <Text
+            testID="export-status"
+            accessibilityLiveRegion="polite"
+            style={{ color: exportStatus.error ? "#9b2c2c" : "#445573", fontSize: 13 }}
+          >
+            {exportStatus.text}
           </Text>
         )}
         <View style={{ padding: 8, backgroundColor: "white", borderRadius: 18, gap: 4 }}>
@@ -495,14 +651,14 @@ function App() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Run 10 second test"
-                disabled={running || importing}
+                disabled={running || importing || exporting}
                 hitSlop={10}
                 onPress={() => {
                   if (busy.current) return;
                   runFrameTest();
                 }}
               >
-                <Text style={{ color: blue, fontWeight: "700", opacity: running || importing ? 0.45 : 1 }}>
+                <Text style={{ color: blue, fontWeight: "700", opacity: running || importing || exporting ? 0.45 : 1 }}>
                   Run 10s test
                 </Text>
               </Pressable>
@@ -510,7 +666,7 @@ function App() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={stress ? "Cancel P6" : "Run P6"}
-              disabled={importing || (running && !stress)}
+              disabled={importing || exporting || (running && !stress)}
               onPress={evaluate}
               style={{ minHeight: 44, justifyContent: "center" }}
             >

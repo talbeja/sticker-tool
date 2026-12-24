@@ -1,6 +1,7 @@
 import init from "canvaskit-wasm";
 import wasm from "canvaskit-wasm/bin/canvaskit.wasm?url";
-import { describeFrame, drawFrame, type EditorSession } from "@sticker/editor-core";
+import { describeFrame, type EditorSession } from "@sticker/editor-core";
+import { compose, encodePng } from "./composition.ts";
 import { type Sources, imageCache, maskFixture, checkPixels, checkMaskPixels, type BrushPreview } from "@sticker/editor-core/demo";
 
 const ready = init({ locateFile: () => wasm });
@@ -36,28 +37,7 @@ export async function webRenderer(element: HTMLCanvasElement) {
   const canvas = surface.getCanvas();
   const scale = element.width / 256;
   const draw = (state: EditorSession, draft?: BrushPreview, bypass?: string, pool = images) => {
-    canvas.clear(kit.TRANSPARENT);
-    const frame = describeFrame(state, bypass);
-    pool.prepare(frame);
-    drawFrame(frame, {
-      begin(view, w, h) {
-        canvas.save();
-        canvas.scale(scale, scale);
-        canvas.concat(view);
-        canvas.clipRect(kit.XYWHRect(0, 0, w, h), kit.ClipOp.Intersect, false);
-      },
-      image(ref, matrix, mask, id) {
-        const image = pool.get(ref, mask, id, draft);
-        canvas.save();
-        canvas.concat(matrix);
-        canvas.drawImageOptions(image, 0, 0, kit.FilterMode.Linear, kit.MipmapMode.None);
-        canvas.restore();
-      },
-      end() {
-        canvas.restore();
-      },
-    });
-    surface.flush();
+    compose(kit, surface, pool, describeFrame(state, bypass), scale, draft);
   };
   const read = (x: number, y: number) =>
     canvas.readPixels(Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale), {
@@ -66,6 +46,7 @@ export async function webRenderer(element: HTMLCanvasElement) {
   let tested = false;
   return {
     stage: images.stage,
+    png: (state: EditorSession, size: number) => encodePng(kit, images, state.document, size),
     decode(bytes: Uint8Array, width: number, height: number) {
       const image = kit.MakeImageFromEncoded(bytes);
       if (!image) throw Error("Unsupported image");

@@ -6,7 +6,7 @@
     "node": "24.22.0"
   },
   "scripts": {
-    "test": "node --test \"packages/editor-core/tests/*.test.mjs\"",
+    "test": "node --test \"packages/editor-core/tests/*.test.mjs\" \"apps/web/tests/*.test.mjs\"",
     "typecheck": "pnpm -r run typecheck"
   },
   "devDependencies": {
